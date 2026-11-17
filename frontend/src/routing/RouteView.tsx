@@ -1,13 +1,18 @@
+import { lazy, Suspense } from "react";
 import type { useSession } from "../auth/useSession";
 import { ClientRestrictedPage } from "../pages/ClientRestrictedPage";
 import { LoginPage } from "../pages/LoginPage";
-import { ProductsPage } from "../pages/ProductsPage";
 import { RegisterPage } from "../pages/RegisterPage";
-import { UsersPage } from "../pages/UsersPage";
 import { AdminTemplate } from "../templates/AdminTemplate";
 import type { Page } from "./useHashPage";
 
 type Session = ReturnType<typeof useSession>;
+const ProductsPage = lazy(() =>
+  import("../pages/ProductsPage").then(({ ProductsPage }) => ({ default: ProductsPage })),
+);
+const UsersPage = lazy(() =>
+  import("../pages/UsersPage").then(({ UsersPage }) => ({ default: UsersPage })),
+);
 
 export function RouteView({
   session,
@@ -37,7 +42,15 @@ export function RouteView({
       page={staffPage}
       onSignOut={session.signOut}
     >
-      {content}
+      <Suspense
+        fallback={
+          <div className="content">
+            <output>Cargando…</output>
+          </div>
+        }
+      >
+        {content}
+      </Suspense>
     </AdminTemplate>
   );
 }

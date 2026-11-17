@@ -15,8 +15,10 @@ export const SiteHeader = (
         <a href="/jugueton">Juguetón</a>
         <a href="/" aria-label="Cemaco">
           <img
-            src="https://cemacogt.vtexassets.com/arquivos/CemacoLogo.png"
+            src="/cemaco-logo.png"
             alt="Cemaco"
+            width="92"
+            height="21"
           />
         </a>
       </nav>
@@ -48,8 +50,10 @@ export const SiteHeader = (
     <div className="site-header-main">
       <a className="site-main-logo" href="/" aria-label="Cemaco">
         <img
-          src="https://cemacogt.vtexassets.com/arquivos/CemacoHome2IONew.png"
+          src="/cemaco-home-logo.png"
           alt="Cemaco"
+          width="162"
+          height="37"
         />
       </a>
       <search

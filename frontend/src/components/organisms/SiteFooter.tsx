@@ -171,15 +171,23 @@ export const SiteFooter = (
       </nav>
       <aside className="site-footer-aside">
         <div className="site-reviews">
-          <img src="https://staticw2.yotpo.com/assets/badge.png" alt="" />
+          <img
+            src="/yotpo-badge.webp"
+            alt=""
+            width="110"
+            height="100"
+            fetchPriority="high"
+          />
           <strong>634K ★★★★★</strong>
           <span>Opiniones certificadas</span>
           <small>Desarrollado por YOTPO</small>
         </div>
         <div className="site-badge">
           <img
-            src="https://cemacogt.vtexassets.com/assets/vtex.file-manager-graphql/images/71730b6f-ceb5-4bf6-9ec0-619ea73c9be4___70f05a3147e6bb26f4e95ddc46fb24e0.png"
+            src="/empresa-b.webp"
             alt="Empresa B Certificada"
+            width="62"
+            height="102"
           />
           <div>
             <h2>Somos una empresa B</h2>

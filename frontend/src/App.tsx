@@ -22,8 +22,11 @@ export default function App() {
       return;
     }
     const main = document.getElementById("main-content");
-    const heading = main?.querySelector("h1");
-    if (heading) document.title = `${heading.textContent} · Cemaco`;
+    let title = "Productos";
+    if (!session.role) title = page === "register" ? "Crear cuenta" : "Iniciar sesión";
+    else if (session.role === "client") title = "Acceso restringido";
+    else if (page === "users" && session.role === "admin") title = "Usuarios y roles";
+    document.title = `${title} · Cemaco`;
     main?.focus();
   }, [page, session.role]);
 
