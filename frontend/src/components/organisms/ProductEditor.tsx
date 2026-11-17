@@ -92,7 +92,7 @@ export function ProductEditor({
       <form onSubmit={submit}>
         <div className="form-grid">
           <label>
-            Nombre
+            <span>Nombre</span>
             <input
               ref={nameRef}
               required
@@ -104,7 +104,7 @@ export function ProductEditor({
             />
           </label>
           <label>
-            SKU
+            <span>SKU</span>
             <input
               required
               type="number"
@@ -116,7 +116,7 @@ export function ProductEditor({
             />
           </label>
           <label>
-            Precio
+            <span>Precio</span>
             <input
               required
               type="number"
@@ -129,7 +129,7 @@ export function ProductEditor({
             />
           </label>
           <label>
-            Cantidad
+            <span>Cantidad</span>
             <input
               required
               type="number"
@@ -142,7 +142,7 @@ export function ProductEditor({
             />
           </label>
           <label className="span-2">
-            Descripción
+            <span>Descripción</span>
             <textarea
               rows={3}
               value={values.description}
@@ -152,7 +152,7 @@ export function ProductEditor({
             />
           </label>
           <label className="span-2">
-            Imagen
+            <span>Imagen</span>
             <input
               type="file"
               accept="image/png,image/jpeg,image/gif,image/webp,image/avif"

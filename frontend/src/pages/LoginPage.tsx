@@ -41,7 +41,7 @@ export function LoginPage({
           Ingresa con tu cuenta para administrar productos.
         </p>
         <label>
-          Email
+          <span>Email</span>
           <input
             type="email"
             autoComplete="username"
@@ -51,7 +51,7 @@ export function LoginPage({
           />
         </label>
         <label>
-          Contraseña
+          <span>Contraseña</span>
           <input
             type="password"
             autoComplete="current-password"

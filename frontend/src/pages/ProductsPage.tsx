@@ -66,7 +66,7 @@ export function ProductsPage({ role }: Readonly<{ role: StaffRole }>) {
       />
       <section className="panel filter-panel" aria-label="Filtros de productos">
         <label>
-          Cantidad exacta
+          <span>Cantidad exacta</span>
           <input
             type="number"
             min="0"
@@ -110,11 +110,8 @@ export function ProductsPage({ role }: Readonly<{ role: StaffRole }>) {
       )}
       <section className="product-list" aria-label="Listado de productos">
         {catalog.loading && (
-          <div
-            role="status"
-            aria-label="Cargando productos"
-            className="product-list"
-          >
+          <div className="product-list">
+            <output className="visually-hidden">Cargando productos</output>
             {Array.from({ length: 3 }, (_, index) => (
               <div className="product-card" key={index}>
                 <div className="product-art">

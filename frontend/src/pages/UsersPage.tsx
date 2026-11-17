@@ -116,11 +116,8 @@ export function UsersPage({
           Equipo <span className="count">{team.users.length}</span>
         </h2>
         {team.loading && (
-          <div
-            className="table-wrap"
-            role="status"
-            aria-label="Cargando usuarios"
-          >
+          <div className="table-wrap">
+            <output className="visually-hidden">Cargando usuarios</output>
             <table>
               <tbody>
                 {Array.from({ length: 3 }, (_, index) => (
@@ -183,11 +180,10 @@ export function UsersPage({
                           <option value="client">Cliente</option>
                         </select>
                         {changingRole === user.id && (
-                          <span
-                            className="spinner"
-                            role="status"
-                            aria-label="Actualizando rol"
-                          />
+                          <>
+                            <span className="spinner" aria-hidden="true" />
+                            <output className="visually-hidden">Actualizando rol</output>
+                          </>
                         )}
                       </span>
                     </td>

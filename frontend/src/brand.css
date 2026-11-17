@@ -22,7 +22,7 @@
 }
 .site-header {
   background: #101e8d;
-  color: #000;
+  color: #fff;
   border-bottom: 1px solid #e4e6ed;
 }
 .site-header a,
@@ -32,7 +32,7 @@
 }
 .site-header a:hover,
 .site-footer a:hover {
-  color: #101e8d;
+  color: #fff;
   text-decoration: underline;
 }
 .site-header-top,
@@ -168,7 +168,7 @@
   padding: 0;
   border-top: 3px solid #101e8d;
   background: #101e8d;
-  color: #000;
+  color: #fff;
   text-align: left;
   font-size: 13px;
 }
@@ -194,7 +194,7 @@
 .site-footer-logo {
   display: inline-block;
   margin-bottom: 22px;
-  color: #101e8d !important;
+  color: #fff !important;
   font-size: 28px;
   font-weight: 850;
   letter-spacing: -0.04em;
@@ -279,7 +279,7 @@
   height: auto;
 }
 .site-reviews strong {
-  color: #101e8d;
+  color: #fff;
   font-size: 16px;
 }
 .site-badge {
