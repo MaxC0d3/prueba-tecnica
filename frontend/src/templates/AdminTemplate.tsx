@@ -9,8 +9,8 @@ export function AdminTemplate({ role, page, onSignOut, children }: {
   onSignOut: () => void
   children: ReactNode
 }) {
-  return <main className="app-shell">
+  return <div className="app-shell">
     <TopBar role={role} page={page} onSignOut={onSignOut} />
-    {children}
-  </main>
+    <main id="main-content" tabIndex={-1}>{children}</main>
+  </div>
 }

@@ -1,20 +1,21 @@
 export const SiteHeader = <header className="site-header">
+  <a className="skip-link" href="#main-content" onClick={(event) => { event.preventDefault(); document.getElementById('main-content')?.focus() }}>Saltar al contenido principal</a>
   <div className="site-header-top">
     <nav className="site-brand-tabs" aria-label="Marcas Cemaco">
       <a href="/jugueton">Juguetón</a>
       <a href="/" aria-label="Cemaco"><img src="https://cemacogt.vtexassets.com/arquivos/CemacoLogo.png" alt="Cemaco" /></a>
     </nav>
     <div className="site-promotions" aria-label="Promociones">
-      <span><strong>Súper precios.</strong> <a href="/superblack">Ver más</a></span>
-      <span><strong>Explora nuestras novedades.</strong> <a href="/novedades">Ver más</a></span>
+      <span><strong>Súper precios.</strong> <a href="/superblack">Ver súper precios</a></span>
+      <span><strong>Explora nuestras novedades.</strong> <a href="/novedades">Ver novedades</a></span>
       <span><strong>Envío gratis a todo el país en compras mayores a Q250.</strong> <a href="/preguntas-frecuentes">Ver restricciones</a></span>
     </div>
     <a className="site-company-link" href="/servicio-empresas" target="_blank" rel="noopener noreferrer">¿Eres empresa? - Conoce los beneficios</a>
   </div>
   <div className="site-header-main">
     <a className="site-main-logo" href="/" aria-label="Cemaco"><img src="https://cemacogt.vtexassets.com/arquivos/CemacoHome2IONew.png" alt="Cemaco" /></a>
-    <search className="site-search" aria-label="Búsqueda de Cemaco">
-      <input type="search" placeholder="¿Qué estás buscando?" aria-label="¿Qué estás buscando?" disabled />
+    <search className="site-search" aria-label="Búsqueda de Cemaco no disponible">
+      <input type="search" placeholder="Búsqueda no disponible" aria-label="Búsqueda no disponible" disabled />
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="7" /><path d="m16 16 5 5" /></svg>
     </search>
     <a className="site-login" href="#login">

@@ -15,6 +15,6 @@ export function ProductCard({ product, role, onEdit, onDelete }: {
       <p className="description">{product.description || 'Sin descripción'}</p>
       <div className="product-meta"><strong>${Number(product.price).toFixed(2)}</strong><span>{product.quantity} unidades</span></div>
     </div>
-    <div className="card-actions"><Button onClick={onEdit}>Editar</Button>{role === 'admin' && <Button variant="danger" onClick={onDelete}>Eliminar</Button>}</div>
+    <div className="card-actions"><Button aria-label={`Editar ${product.name}`} onClick={onEdit}>Editar</Button>{role === 'admin' && <Button variant="danger" aria-label={`Eliminar ${product.name}`} onClick={onDelete}>Eliminar</Button>}</div>
   </article>
 }
