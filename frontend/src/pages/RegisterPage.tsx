@@ -90,12 +90,7 @@ export function RegisterPage({
             <Notice>{error}</Notice>
           </div>
         )}
-        <Button
-          type="submit"
-          variant="primary"
-          className="full"
-          pending={busy}
-        >
+        <Button type="submit" variant="primary" className="full" pending={busy}>
           Registrarme
         </Button>
         <p className="auth-link">

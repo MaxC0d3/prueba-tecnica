@@ -115,9 +115,37 @@ export function UsersPage({
         <h2>
           Equipo <span className="count">{team.users.length}</span>
         </h2>
-        {team.loading && <div className="table-wrap" role="status" aria-label="Cargando usuarios"><table><tbody>{Array.from({ length: 3 }, (_, index) => <tr key={index}><td><Skeleton width={130} height={16} /></td><td><Skeleton width={190} height={16} /></td><td><Skeleton width={150} height={36} /></td></tr>)}</tbody></table></div>}
-        {!team.loading && team.error && !team.users.length && <p className="muted">No se pudo cargar el equipo.</p>}
-        {!team.loading && !team.error && !team.users.length && <p className="muted">Aún no hay usuarios.</p>}
+        {team.loading && (
+          <div
+            className="table-wrap"
+            role="status"
+            aria-label="Cargando usuarios"
+          >
+            <table>
+              <tbody>
+                {Array.from({ length: 3 }, (_, index) => (
+                  <tr key={index}>
+                    <td>
+                      <Skeleton width={130} height={16} />
+                    </td>
+                    <td>
+                      <Skeleton width={190} height={16} />
+                    </td>
+                    <td>
+                      <Skeleton width={150} height={36} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {!team.loading && team.error && !team.users.length && (
+          <p className="muted">No se pudo cargar el equipo.</p>
+        )}
+        {!team.loading && !team.error && !team.users.length && (
+          <p className="muted">Aún no hay usuarios.</p>
+        )}
         {!team.loading && !!team.users.length && (
           <div className="table-wrap">
             <table>
@@ -141,18 +169,27 @@ export function UsersPage({
                       >
                         Rol de {user.name}
                       </label>
-                      <span className="role-pending"><select
-                        id={`role-${user.id}`}
-                        value={user.role}
-                        disabled={changingRole !== null}
-                        onChange={(event) =>
-                          void changeRole(user, event.target.value as Role)
-                        }
-                      >
-                        <option value="admin">Administrador</option>
-                        <option value="collaborator">Colaborador</option>
-                        <option value="client">Cliente</option>
-                      </select>{changingRole === user.id && <span className="spinner" role="status" aria-label="Actualizando rol" />}</span>
+                      <span className="role-pending">
+                        <select
+                          id={`role-${user.id}`}
+                          value={user.role}
+                          disabled={changingRole !== null}
+                          onChange={(event) =>
+                            void changeRole(user, event.target.value as Role)
+                          }
+                        >
+                          <option value="admin">Administrador</option>
+                          <option value="collaborator">Colaborador</option>
+                          <option value="client">Cliente</option>
+                        </select>
+                        {changingRole === user.id && (
+                          <span
+                            className="spinner"
+                            role="status"
+                            aria-label="Actualizando rol"
+                          />
+                        )}
+                      </span>
                     </td>
                   </tr>
                 ))}

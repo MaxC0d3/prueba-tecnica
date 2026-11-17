@@ -1,58 +1,67 @@
-import assert from 'node:assert/strict'
-import { createServer } from 'node:http'
-import test from 'node:test'
-import type { Pool } from 'pg'
-import { createApp } from '../src/app.js'
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import test from "node:test";
+import type { Pool } from "pg";
+import { createApp } from "../src/app.js";
 
-const pool = { query: async () => ({ rows: [] }) } as unknown as Pool
+const pool = { query: async () => ({ rows: [] }) } as unknown as Pool;
 
 async function withApp(run: (base: string) => Promise<void>) {
-  const server = createServer(createApp(pool))
-  await new Promise<void>((resolve) => server.listen(0, resolve))
-  const address = server.address()
-  assert.ok(address && typeof address !== 'string')
+  const server = createServer(createApp(pool));
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
   try {
-    await run(`http://127.0.0.1:${address.port}`)
+    await run(`http://127.0.0.1:${address.port}`);
   } finally {
-    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
   }
 }
 
-test('global limit blocks the 21st request in five seconds', async () => {
+test("global limit blocks the 21st request in five seconds", async () => {
   await withApp(async (base) => {
-    const allowed = await Promise.all(Array.from({ length: 20 }, () => fetch(`${base}/healthz`)))
-    assert.ok(allowed.every((response) => response.status === 200))
-    const blocked = await fetch(`${base}/healthz`)
-    assert.equal(blocked.status, 429)
-    assert.ok(blocked.headers.has('retry-after'))
-  })
-})
+    const allowed = await Promise.all(
+      Array.from({ length: 20 }, () => fetch(`${base}/healthz`)),
+    );
+    assert.ok(allowed.every((response) => response.status === 200));
+    const blocked = await fetch(`${base}/healthz`);
+    assert.equal(blocked.status, 429);
+    assert.ok(blocked.headers.has("retry-after"));
+  });
+});
 
-test('registration limit blocks the sixth request from one IP', async () => {
+test("registration limit blocks the sixth request from one IP", async () => {
   await withApp(async (base) => {
-    const register = () => fetch(`${base}/api/auth/register`, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({})
-    })
-    for (let attempt = 0; attempt < 5; attempt++) assert.equal((await register()).status, 400)
-    assert.equal((await register()).status, 429)
-  })
-})
+    const register = () =>
+      fetch(`${base}/api/auth/register`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({}),
+      });
+    for (let attempt = 0; attempt < 5; attempt++)
+      assert.equal((await register()).status, 400);
+    assert.equal((await register()).status, 429);
+  });
+});
 
-test('login limit groups email case and whitespace', async () => {
+test("login limit groups email case and whitespace", async () => {
   await withApp(async (base) => {
-    const login = (email: string) => fetch(`${base}/api/auth/login`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email })
-    })
+    const login = (email: string) =>
+      fetch(`${base}/api/auth/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
     for (let attempt = 0; attempt < 5; attempt++) {
-      assert.equal((await login(' Tester@Example.com ')).status, 400)
+      assert.equal((await login(" Tester@Example.com ")).status, 400);
     }
-    assert.equal((await login('tester@example.com')).status, 429)
-    assert.equal((await login('other@example.com')).status, 400)
+    assert.equal((await login("tester@example.com")).status, 429);
+    assert.equal((await login("other@example.com")).status, 400);
     for (let attempt = 0; attempt < 5; attempt++) {
-      assert.equal((await login('not-an-email')).status, 400)
+      assert.equal((await login("not-an-email")).status, 400);
     }
-    assert.equal((await login('another-invalid-email')).status, 429)
-  })
-})
+    assert.equal((await login("another-invalid-email")).status, 429);
+  });
+});

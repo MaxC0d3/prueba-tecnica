@@ -1,233 +1,564 @@
-import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
-import { createServer } from 'node:http'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import test from 'node:test'
-import jwt from 'jsonwebtoken'
-import pg from 'pg'
-import { createApp } from '../src/app.js'
-import { config } from '../src/config.js'
-import { createUser } from '../src/modules/users/users.service.js'
-import { decodeCursor } from '../src/modules/products/product-cursor.js'
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import jwt from "jsonwebtoken";
+import pg from "pg";
+import { createApp } from "../src/app.js";
+import { config } from "../src/config.js";
+import { createUser } from "../src/modules/users/users.service.js";
+import { decodeCursor } from "../src/modules/products/product-cursor.js";
 
-const databaseUrl = process.env.TEST_DATABASE_URL
+const databaseUrl = process.env.TEST_DATABASE_URL;
 
-test('API auth, RBAC, role update, product CRUD and cursor pagination', { skip: !databaseUrl }, async () => {
-  const pool = new pg.Pool({ connectionString: databaseUrl })
-  const migrationPath = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'migrations', '001_init.sql')
-  await pool.query(await readFile(migrationPath, 'utf8'))
-  await pool.query(await readFile(join(fileURLToPath(new URL('.', import.meta.url)), '..', 'migrations', '002_client_role.sql'), 'utf8'))
-  await pool.query(await readFile(join(fileURLToPath(new URL('.', import.meta.url)), '..', 'migrations', '003_idempotency.sql'), 'utf8'))
-  await pool.query('TRUNCATE products, users CASCADE')
-  const server = createServer(createApp(pool))
-  await new Promise<void>((resolve) => server.listen(0, resolve))
-  const address = server.address()
-  assert.ok(address && typeof address !== 'string')
-  const base = `http://127.0.0.1:${address.port}`
-  const request = (path: string, token?: string, init: RequestInit = {}) => {
-    const headers = new Headers(init.headers)
-    if (init.body && !headers.has('content-type')) headers.set('content-type', 'application/json')
-    if (init.method && ['POST', 'PATCH', 'DELETE'].includes(init.method) && !headers.has('idempotency-key')) headers.set('idempotency-key', randomUUID())
-    if (token) headers.set('authorization', `Bearer ${token}`)
-    return fetch(`${base}${path}`, { ...init, headers })
-  }
+test(
+  "API auth, RBAC, role update, product CRUD and cursor pagination",
+  { skip: !databaseUrl },
+  async () => {
+    const pool = new pg.Pool({ connectionString: databaseUrl });
+    const migrationPath = join(
+      fileURLToPath(new URL(".", import.meta.url)),
+      "..",
+      "migrations",
+      "001_init.sql",
+    );
+    await pool.query(await readFile(migrationPath, "utf8"));
+    await pool.query(
+      await readFile(
+        join(
+          fileURLToPath(new URL(".", import.meta.url)),
+          "..",
+          "migrations",
+          "002_client_role.sql",
+        ),
+        "utf8",
+      ),
+    );
+    await pool.query(
+      await readFile(
+        join(
+          fileURLToPath(new URL(".", import.meta.url)),
+          "..",
+          "migrations",
+          "003_idempotency.sql",
+        ),
+        "utf8",
+      ),
+    );
+    await pool.query("TRUNCATE products, users CASCADE");
+    const server = createServer(createApp(pool));
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const base = `http://127.0.0.1:${address.port}`;
+    const request = (path: string, token?: string, init: RequestInit = {}) => {
+      const headers = new Headers(init.headers);
+      if (init.body && !headers.has("content-type"))
+        headers.set("content-type", "application/json");
+      if (
+        init.method &&
+        ["POST", "PATCH", "DELETE"].includes(init.method) &&
+        !headers.has("idempotency-key")
+      )
+        headers.set("idempotency-key", randomUUID());
+      if (token) headers.set("authorization", `Bearer ${token}`);
+      return fetch(`${base}${path}`, { ...init, headers });
+    };
 
-  try {
-    const admin = await createUser(pool, { name: 'Admin', email: 'admin@example.com', password: 'long-test-password', role: 'admin' })
-    const login = await request('/api/auth/login', undefined, {
-      method: 'POST', body: JSON.stringify({ email: 'admin@example.com', password: 'wrong-password' })
-    })
-    assert.equal(login.status, 401)
-    const adminLogin = await request('/api/auth/login', undefined, {
-      method: 'POST', body: JSON.stringify({ email: 'admin@example.com', password: 'long-test-password' })
-    })
-    assert.equal(adminLogin.status, 200)
-    const adminSession = await adminLogin.json() as { accessToken: string; role: string }
-    const adminToken = adminSession.accessToken
-    assert.equal(adminSession.role, 'admin')
-    const adminClaims = jwt.verify(adminToken, config.JWT_SECRET)
-    assert.ok(typeof adminClaims !== 'string')
-    assert.equal(adminClaims.role, 'admin')
-    const unauthorizedUsers = await request('/api/users')
-    assert.equal(unauthorizedUsers.status, 401)
-    const expiredToken = jwt.sign({ email: admin.email }, config.JWT_SECRET, { subject: admin.email, expiresIn: -1 })
-    assert.equal((await request('/api/products', expiredToken)).status, 401)
-    const noRoleToken = jwt.sign({ email: admin.email }, config.JWT_SECRET, { subject: admin.email })
-    assert.equal((await request('/api/users', noRoleToken)).status, 401)
-    const unknownToken = jwt.sign({ email: 'missing@example.com', role: 'admin' }, config.JWT_SECRET, { subject: 'missing@example.com' })
-    assert.equal((await request('/api/products', unknownToken)).status, 401)
-    const created = await request('/api/users', adminToken, {
-      method: 'POST', body: JSON.stringify({ name: 'Colab', email: 'colab@example.com', password: 'long-test-password', role: 'collaborator' })
-    })
-    assert.equal(created.status, 201)
-    const user = await created.json() as { id: string; role: string }
-    assert.equal(user.role, 'collaborator')
-    assert.equal('password' in user, false)
-    assert.equal('salt' in user, false)
-    const userListResponse = await request('/api/users', adminToken)
-    assert.equal(userListResponse.status, 200)
-    const userList = await userListResponse.json() as Array<Record<string, unknown>>
-    assert.ok(userList.some((listed) => listed.id === user.id))
-    for (const listed of userList) {
-      assert.equal('password' in listed, false)
-      assert.equal('salt' in listed, false)
-      assert.equal('hash' in listed, false)
+    try {
+      const admin = await createUser(pool, {
+        name: "Admin",
+        email: "admin@example.com",
+        password: "long-test-password",
+        role: "admin",
+      });
+      const login = await request("/api/auth/login", undefined, {
+        method: "POST",
+        body: JSON.stringify({
+          email: "admin@example.com",
+          password: "wrong-password",
+        }),
+      });
+      assert.equal(login.status, 401);
+      const adminLogin = await request("/api/auth/login", undefined, {
+        method: "POST",
+        body: JSON.stringify({
+          email: "admin@example.com",
+          password: "long-test-password",
+        }),
+      });
+      assert.equal(adminLogin.status, 200);
+      const adminSession = (await adminLogin.json()) as {
+        accessToken: string;
+        role: string;
+      };
+      const adminToken = adminSession.accessToken;
+      assert.equal(adminSession.role, "admin");
+      const adminClaims = jwt.verify(adminToken, config.JWT_SECRET);
+      assert.ok(typeof adminClaims !== "string");
+      assert.equal(adminClaims.role, "admin");
+      const unauthorizedUsers = await request("/api/users");
+      assert.equal(unauthorizedUsers.status, 401);
+      const expiredToken = jwt.sign({ email: admin.email }, config.JWT_SECRET, {
+        subject: admin.email,
+        expiresIn: -1,
+      });
+      assert.equal((await request("/api/products", expiredToken)).status, 401);
+      const noRoleToken = jwt.sign({ email: admin.email }, config.JWT_SECRET, {
+        subject: admin.email,
+      });
+      assert.equal((await request("/api/users", noRoleToken)).status, 401);
+      const unknownToken = jwt.sign(
+        { email: "missing@example.com", role: "admin" },
+        config.JWT_SECRET,
+        { subject: "missing@example.com" },
+      );
+      assert.equal((await request("/api/products", unknownToken)).status, 401);
+      const created = await request("/api/users", adminToken, {
+        method: "POST",
+        body: JSON.stringify({
+          name: "Colab",
+          email: "colab@example.com",
+          password: "long-test-password",
+          role: "collaborator",
+        }),
+      });
+      assert.equal(created.status, 201);
+      const user = (await created.json()) as { id: string; role: string };
+      assert.equal(user.role, "collaborator");
+      assert.equal("password" in user, false);
+      assert.equal("salt" in user, false);
+      const userListResponse = await request("/api/users", adminToken);
+      assert.equal(userListResponse.status, 200);
+      const userList = (await userListResponse.json()) as Array<
+        Record<string, unknown>
+      >;
+      assert.ok(userList.some((listed) => listed.id === user.id));
+      for (const listed of userList) {
+        assert.equal("password" in listed, false);
+        assert.equal("salt" in listed, false);
+        assert.equal("hash" in listed, false);
+      }
+      const collaboratorLogin = await request("/api/auth/login", undefined, {
+        method: "POST",
+        body: JSON.stringify({
+          email: "colab@example.com",
+          password: "long-test-password",
+        }),
+      });
+      const collaboratorToken = (
+        (await collaboratorLogin.json()) as { accessToken: string }
+      ).accessToken;
+      assert.equal(
+        (await request("/api/users", collaboratorToken)).status,
+        403,
+      );
+      assert.equal(
+        (
+          await request("/api/users", collaboratorToken, {
+            method: "POST",
+            body: JSON.stringify({
+              name: "Otro",
+              email: "otro@example.com",
+              password: "long-test-password",
+              role: "collaborator",
+            }),
+          })
+        ).status,
+        403,
+      );
+      assert.equal(
+        (
+          await request(`/api/users/${user.id}/role`, collaboratorToken, {
+            method: "PATCH",
+            body: JSON.stringify({ role: "admin" }),
+          })
+        ).status,
+        403,
+      );
+
+      const registration = await request("/api/auth/register", undefined, {
+        method: "POST",
+        body: JSON.stringify({
+          email: "client@example.com",
+          password: "StrongPassword12!",
+        }),
+      });
+      assert.equal(registration.status, 201);
+      const clientSession = (await registration.json()) as {
+        accessToken: string;
+        role: string;
+      };
+      assert.equal(clientSession.role, "client");
+      const clientClaims = jwt.verify(
+        clientSession.accessToken,
+        config.JWT_SECRET,
+      );
+      assert.ok(typeof clientClaims !== "string");
+      assert.equal(clientClaims.role, "client");
+      assert.equal(
+        (await request("/api/products", clientSession.accessToken)).status,
+        403,
+      );
+      assert.equal(
+        (await request("/api/users", clientSession.accessToken)).status,
+        403,
+      );
+      assert.equal(
+        (
+          await request("/api/auth/register", undefined, {
+            method: "POST",
+            body: JSON.stringify({
+              email: "spoof@example.com",
+              password: "StrongPassword12!",
+              role: "admin",
+            }),
+          })
+        ).status,
+        400,
+      );
+
+      // Keep this broad scenario below the 20 requests per five-second production limit.
+      await new Promise((resolve) => setTimeout(resolve, 5_100));
+
+      const products = await Promise.all(
+        [1, 2].map((n) =>
+          request("/api/products", collaboratorToken, {
+            method: "POST",
+            body: JSON.stringify({
+              name: `Producto ${n}`,
+              description: "Test",
+              price: n,
+              quantity: 3,
+              sku: n,
+            }),
+          }),
+        ),
+      );
+      assert.deepEqual(
+        products.map((response) => response.status),
+        [201, 201],
+      );
+      assert.equal(
+        (
+          await request("/api/products", collaboratorToken, {
+            method: "POST",
+            body: JSON.stringify({
+              name: "",
+              description: "x",
+              price: -1,
+              quantity: -1,
+              sku: 1,
+            }),
+          })
+        ).status,
+        400,
+      );
+      const firstPage = await request(
+        "/api/products?quantity=3&limit=1",
+        collaboratorToken,
+      );
+      const page = (await firstPage.json()) as {
+        items: Array<{ id: string }>;
+        nextCursor: string;
+      };
+      assert.equal(page.items.length, 1);
+      assert.ok(page.nextCursor);
+      const { rows: timestampRows } = await pool.query<{ precise: string }>(
+        `SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS precise FROM products WHERE id = $1`,
+        [page.items[0]!.id],
+      );
+      assert.equal(
+        decodeCursor(page.nextCursor, 3).createdAt,
+        timestampRows[0]!.precise,
+      );
+      const secondPage = await request(
+        `/api/products?quantity=3&limit=1&cursor=${encodeURIComponent(page.nextCursor)}`,
+        collaboratorToken,
+      );
+      const next = (await secondPage.json()) as {
+        items: Array<{ id: string }>;
+        nextCursor: string | null;
+      };
+      assert.equal(next.items.length, 1);
+      assert.notEqual(next.items[0]?.id, page.items[0]?.id);
+      const incompatible = await request(
+        `/api/products?quantity=4&cursor=${encodeURIComponent(page.nextCursor)}`,
+        collaboratorToken,
+      );
+      assert.equal(incompatible.status, 400);
+
+      const product = (await products[0]!.json()) as { id: string };
+      assert.equal(
+        (
+          await request(`/api/products/${product.id}`, collaboratorToken, {
+            method: "PATCH",
+            body: JSON.stringify({ quantity: -1 }),
+          })
+        ).status,
+        400,
+      );
+      assert.equal(
+        (
+          (await (
+            await request(`/api/products/${product.id}`, collaboratorToken)
+          ).json()) as { quantity: number }
+        ).quantity,
+        3,
+      );
+      assert.equal(
+        (
+          await request(`/api/products/${product.id}`, collaboratorToken, {
+            method: "PATCH",
+            body: JSON.stringify({ description: "Actualizado" }),
+          })
+        ).status,
+        200,
+      );
+      assert.equal(
+        (await request("/api/products/not-a-uuid", collaboratorToken)).status,
+        400,
+      );
+      assert.equal(
+        (
+          await request(`/api/products/${product.id}`, collaboratorToken, {
+            method: "DELETE",
+          })
+        ).status,
+        403,
+      );
+      assert.equal(
+        (
+          await request(`/api/products/${product.id}`, adminToken, {
+            method: "DELETE",
+          })
+        ).status,
+        204,
+      );
+      assert.equal(
+        (
+          await request(`/api/users/${admin.id}/role`, adminToken, {
+            method: "PATCH",
+            body: JSON.stringify({ role: "collaborator" }),
+          })
+        ).status,
+        409,
+      );
+      assert.equal(
+        (
+          await request(`/api/users/${user.id}/role`, adminToken, {
+            method: "PATCH",
+            body: JSON.stringify({ role: "admin" }),
+          })
+        ).status,
+        200,
+      );
+      const remainingProductId = ((await products[1]!.json()) as { id: string })
+        .id;
+      assert.equal(
+        (
+          await request(
+            `/api/products/${remainingProductId}`,
+            collaboratorToken,
+            { method: "DELETE" },
+          )
+        ).status,
+        401,
+      );
+      const promotedLogin = await request("/api/auth/login", undefined, {
+        method: "POST",
+        body: JSON.stringify({
+          email: "colab@example.com",
+          password: "long-test-password",
+        }),
+      });
+      const promotedToken = (
+        (await promotedLogin.json()) as { accessToken: string }
+      ).accessToken;
+      assert.equal(
+        (
+          await request(`/api/products/${remainingProductId}`, promotedToken, {
+            method: "DELETE",
+          })
+        ).status,
+        204,
+      );
+      assert.equal((await request("/api/products", undefined)).status, 401);
+      assert.equal((await request("/healthz")).status, 200);
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+      await pool.query("TRUNCATE products, users CASCADE");
+      await pool.end();
     }
-    const collaboratorLogin = await request('/api/auth/login', undefined, {
-      method: 'POST', body: JSON.stringify({ email: 'colab@example.com', password: 'long-test-password' })
-    })
-    const collaboratorToken = (await collaboratorLogin.json() as { accessToken: string }).accessToken
-    assert.equal((await request('/api/users', collaboratorToken)).status, 403)
-    assert.equal((await request('/api/users', collaboratorToken, {
-      method: 'POST', body: JSON.stringify({ name: 'Otro', email: 'otro@example.com', password: 'long-test-password', role: 'collaborator' })
-    })).status, 403)
-    assert.equal((await request(`/api/users/${user.id}/role`, collaboratorToken, {
-      method: 'PATCH', body: JSON.stringify({ role: 'admin' })
-    })).status, 403)
+  },
+);
 
-    const registration = await request('/api/auth/register', undefined, {
-      method: 'POST', body: JSON.stringify({ email: 'client@example.com', password: 'StrongPassword12!' })
-    })
-    assert.equal(registration.status, 201)
-    const clientSession = await registration.json() as { accessToken: string; role: string }
-    assert.equal(clientSession.role, 'client')
-    const clientClaims = jwt.verify(clientSession.accessToken, config.JWT_SECRET)
-    assert.ok(typeof clientClaims !== 'string')
-    assert.equal(clientClaims.role, 'client')
-    assert.equal((await request('/api/products', clientSession.accessToken)).status, 403)
-    assert.equal((await request('/api/users', clientSession.accessToken)).status, 403)
-    assert.equal((await request('/api/auth/register', undefined, {
-      method: 'POST', body: JSON.stringify({ email: 'spoof@example.com', password: 'StrongPassword12!', role: 'admin' })
-    })).status, 400)
+test(
+  "authenticated mutations replay one committed result per key",
+  { skip: !databaseUrl },
+  async () => {
+    const pool = new pg.Pool({ connectionString: databaseUrl });
+    const migrations = join(
+      fileURLToPath(new URL(".", import.meta.url)),
+      "..",
+      "migrations",
+    );
+    for (const name of [
+      "001_init.sql",
+      "002_client_role.sql",
+      "003_idempotency.sql",
+    ]) {
+      await pool.query(await readFile(join(migrations, name), "utf8"));
+    }
+    await pool.query("TRUNCATE products, users CASCADE");
+    const server = createServer(createApp(pool));
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const base = `http://127.0.0.1:${address.port}`;
 
-    // Keep this broad scenario below the 20 requests per five-second production limit.
-    await new Promise((resolve) => setTimeout(resolve, 5_100))
+    try {
+      await createUser(pool, {
+        name: "Admin",
+        email: "admin-idem@example.com",
+        password: "long-test-password",
+        role: "admin",
+      });
+      const login = await fetch(`${base}/api/auth/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          email: "admin-idem@example.com",
+          password: "long-test-password",
+        }),
+      });
+      const token = ((await login.json()) as { accessToken: string })
+        .accessToken;
+      const request = (
+        method: string,
+        path: string,
+        key: string | null,
+        body?: unknown,
+      ) =>
+        fetch(`${base}${path}`, {
+          method,
+          headers: {
+            authorization: `Bearer ${token}`,
+            ...(key ? { "idempotency-key": key } : {}),
+            ...(body ? { "content-type": "application/json" } : {}),
+          },
+          ...(body ? { body: JSON.stringify(body) } : {}),
+        });
 
-    const products = await Promise.all([1, 2].map((n) => request('/api/products', collaboratorToken, {
-      method: 'POST', body: JSON.stringify({ name: `Producto ${n}`, description: 'Test', price: n, quantity: 3, sku: n })
-    })))
-    assert.deepEqual(products.map((response) => response.status), [201, 201])
-    assert.equal((await request('/api/products', collaboratorToken, {
-      method: 'POST', body: JSON.stringify({ name: '', description: 'x', price: -1, quantity: -1, sku: 1 })
-    })).status, 400)
-    const firstPage = await request('/api/products?quantity=3&limit=1', collaboratorToken)
-    const page = await firstPage.json() as { items: Array<{ id: string }>; nextCursor: string }
-    assert.equal(page.items.length, 1)
-    assert.ok(page.nextCursor)
-    const { rows: timestampRows } = await pool.query<{ precise: string }>(
-      `SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS precise FROM products WHERE id = $1`,
-      [page.items[0]!.id]
-    )
-    assert.equal(decodeCursor(page.nextCursor, 3).createdAt, timestampRows[0]!.precise)
-    const secondPage = await request(`/api/products?quantity=3&limit=1&cursor=${encodeURIComponent(page.nextCursor)}`, collaboratorToken)
-    const next = await secondPage.json() as { items: Array<{ id: string }>; nextCursor: string | null }
-    assert.equal(next.items.length, 1)
-    assert.notEqual(next.items[0]?.id, page.items[0]?.id)
-    const incompatible = await request(`/api/products?quantity=4&cursor=${encodeURIComponent(page.nextCursor)}`, collaboratorToken)
-    assert.equal(incompatible.status, 400)
+      const productBody = {
+        name: "Único",
+        description: "Prueba",
+        price: 5,
+        quantity: 1,
+        sku: 990,
+      };
+      const createKey = randomUUID();
+      const [first, duplicate] = await Promise.all([
+        request("POST", "/api/products", createKey, productBody),
+        request("POST", "/api/products", createKey, productBody),
+      ]);
+      assert.deepEqual([first.status, duplicate.status], [201, 201]);
+      const firstProduct = (await first.json()) as { id: string };
+      assert.deepEqual(await duplicate.json(), firstProduct);
+      assert.equal(
+        (await pool.query("SELECT COUNT(*) FROM products WHERE sku = 990"))
+          .rows[0].count,
+        "1",
+      );
+      assert.equal(
+        (
+          await request("POST", "/api/products", createKey, {
+            ...productBody,
+            sku: 991,
+          })
+        ).status,
+        409,
+      );
+      assert.equal(
+        (await request("POST", "/api/products", null, productBody)).status,
+        400,
+      );
 
-    const product = await products[0]!.json() as { id: string }
-    assert.equal((await request(`/api/products/${product.id}`, collaboratorToken, {
-      method: 'PATCH', body: JSON.stringify({ quantity: -1 })
-    })).status, 400)
-    assert.equal(((await (await request(`/api/products/${product.id}`, collaboratorToken)).json()) as { quantity: number }).quantity, 3)
-    assert.equal((await request(`/api/products/${product.id}`, collaboratorToken, {
-      method: 'PATCH', body: JSON.stringify({ description: 'Actualizado' })
-    })).status, 200)
-    assert.equal((await request('/api/products/not-a-uuid', collaboratorToken)).status, 400)
-    assert.equal((await request(`/api/products/${product.id}`, collaboratorToken, { method: 'DELETE' })).status, 403)
-    assert.equal((await request(`/api/products/${product.id}`, adminToken, { method: 'DELETE' })).status, 204)
-    assert.equal((await request(`/api/users/${admin.id}/role`, adminToken, {
-      method: 'PATCH', body: JSON.stringify({ role: 'collaborator' })
-    })).status, 409)
-    assert.equal((await request(`/api/users/${user.id}/role`, adminToken, {
-      method: 'PATCH', body: JSON.stringify({ role: 'admin' })
-    })).status, 200)
-    const remainingProductId = (await products[1]!.json() as { id: string }).id
-    assert.equal((await request(`/api/products/${remainingProductId}`, collaboratorToken, { method: 'DELETE' })).status, 401)
-    const promotedLogin = await request('/api/auth/login', undefined, {
-      method: 'POST', body: JSON.stringify({ email: 'colab@example.com', password: 'long-test-password' })
-    })
-    const promotedToken = (await promotedLogin.json() as { accessToken: string }).accessToken
-    assert.equal((await request(`/api/products/${remainingProductId}`, promotedToken, { method: 'DELETE' })).status, 204)
-    assert.equal((await request('/api/products', undefined)).status, 401)
-    assert.equal((await request('/healthz')).status, 200)
-  } finally {
-    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))
-    await pool.query('TRUNCATE products, users CASCADE')
-    await pool.end()
-  }
-})
+      const patchKey = randomUUID();
+      const patched = await request(
+        "PATCH",
+        `/api/products/${firstProduct.id}`,
+        patchKey,
+        { quantity: 2 },
+      );
+      const patchReplay = await request(
+        "PATCH",
+        `/api/products/${firstProduct.id}`,
+        patchKey,
+        { quantity: 2 },
+      );
+      assert.equal(patched.status, 200);
+      assert.deepEqual(await patchReplay.json(), await patched.json());
 
-test('authenticated mutations replay one committed result per key', { skip: !databaseUrl }, async () => {
-  const pool = new pg.Pool({ connectionString: databaseUrl })
-  const migrations = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'migrations')
-  for (const name of ['001_init.sql', '002_client_role.sql', '003_idempotency.sql']) {
-    await pool.query(await readFile(join(migrations, name), 'utf8'))
-  }
-  await pool.query('TRUNCATE products, users CASCADE')
-  const server = createServer(createApp(pool))
-  await new Promise<void>((resolve) => server.listen(0, resolve))
-  const address = server.address()
-  assert.ok(address && typeof address !== 'string')
-  const base = `http://127.0.0.1:${address.port}`
+      const deleteKey = randomUUID();
+      assert.equal(
+        (await request("DELETE", `/api/products/${firstProduct.id}`, deleteKey))
+          .status,
+        204,
+      );
+      assert.equal(
+        (await request("DELETE", `/api/products/${firstProduct.id}`, deleteKey))
+          .status,
+        204,
+      );
 
-  try {
-    await createUser(pool, { name: 'Admin', email: 'admin-idem@example.com', password: 'long-test-password', role: 'admin' })
-    const login = await fetch(`${base}/api/auth/login`, {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: 'admin-idem@example.com', password: 'long-test-password' })
-    })
-    const token = (await login.json() as { accessToken: string }).accessToken
-    const request = (method: string, path: string, key: string | null, body?: unknown) => fetch(`${base}${path}`, {
-      method,
-      headers: { authorization: `Bearer ${token}`, ...(key ? { 'idempotency-key': key } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
-      ...(body ? { body: JSON.stringify(body) } : {})
-    })
+      const userKey = randomUUID();
+      const userBody = {
+        name: "Colaborador",
+        email: "idem-user@example.com",
+        password: "long-test-password",
+        role: "collaborator",
+      };
+      const created = await request("POST", "/api/users", userKey, userBody);
+      const createdAgain = await request(
+        "POST",
+        "/api/users",
+        userKey,
+        userBody,
+      );
+      assert.equal(created.status, 201);
+      const newUser = (await created.json()) as { id: string };
+      assert.deepEqual(await createdAgain.json(), newUser);
+      assert.equal(
+        (
+          await pool.query(
+            "SELECT COUNT(*) FROM users WHERE email = 'idem-user@example.com'",
+          )
+        ).rows[0].count,
+        "1",
+      );
 
-    const productBody = { name: 'Único', description: 'Prueba', price: 5, quantity: 1, sku: 990 }
-    const createKey = randomUUID()
-    const [first, duplicate] = await Promise.all([
-      request('POST', '/api/products', createKey, productBody),
-      request('POST', '/api/products', createKey, productBody)
-    ])
-    assert.deepEqual([first.status, duplicate.status], [201, 201])
-    const firstProduct = await first.json() as { id: string }
-    assert.deepEqual(await duplicate.json(), firstProduct)
-    assert.equal((await pool.query('SELECT COUNT(*) FROM products WHERE sku = 990')).rows[0].count, '1')
-    assert.equal((await request('POST', '/api/products', createKey, { ...productBody, sku: 991 })).status, 409)
-    assert.equal((await request('POST', '/api/products', null, productBody)).status, 400)
-
-    const patchKey = randomUUID()
-    const patched = await request('PATCH', `/api/products/${firstProduct.id}`, patchKey, { quantity: 2 })
-    const patchReplay = await request('PATCH', `/api/products/${firstProduct.id}`, patchKey, { quantity: 2 })
-    assert.equal(patched.status, 200)
-    assert.deepEqual(await patchReplay.json(), await patched.json())
-
-    const deleteKey = randomUUID()
-    assert.equal((await request('DELETE', `/api/products/${firstProduct.id}`, deleteKey)).status, 204)
-    assert.equal((await request('DELETE', `/api/products/${firstProduct.id}`, deleteKey)).status, 204)
-
-    const userKey = randomUUID()
-    const userBody = { name: 'Colaborador', email: 'idem-user@example.com', password: 'long-test-password', role: 'collaborator' }
-    const created = await request('POST', '/api/users', userKey, userBody)
-    const createdAgain = await request('POST', '/api/users', userKey, userBody)
-    assert.equal(created.status, 201)
-    const newUser = await created.json() as { id: string }
-    assert.deepEqual(await createdAgain.json(), newUser)
-    assert.equal((await pool.query("SELECT COUNT(*) FROM users WHERE email = 'idem-user@example.com'")).rows[0].count, '1')
-
-    const roleKey = randomUUID()
-    const rolePath = `/api/users/${newUser.id}/role`
-    const roleChanged = await request('PATCH', rolePath, roleKey, { role: 'client' })
-    const roleReplay = await request('PATCH', rolePath, roleKey, { role: 'client' })
-    assert.equal(roleChanged.status, 200)
-    assert.deepEqual(await roleReplay.json(), await roleChanged.json())
-  } finally {
-    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))
-    await pool.query('TRUNCATE products, users CASCADE')
-    await pool.end()
-  }
-})
+      const roleKey = randomUUID();
+      const rolePath = `/api/users/${newUser.id}/role`;
+      const roleChanged = await request("PATCH", rolePath, roleKey, {
+        role: "client",
+      });
+      const roleReplay = await request("PATCH", rolePath, roleKey, {
+        role: "client",
+      });
+      assert.equal(roleChanged.status, 200);
+      assert.deepEqual(await roleReplay.json(), await roleChanged.json());
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+      await pool.query("TRUNCATE products, users CASCADE");
+      await pool.end();
+    }
+  },
+);
