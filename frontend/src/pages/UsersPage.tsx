@@ -2,6 +2,7 @@ import { useState, type SubmitEvent } from "react";
 import type { Role } from "../auth/session";
 import { Button } from "../components/atoms/Button";
 import { Notice } from "../components/atoms/Notice";
+import { Skeleton } from "../components/atoms/Skeleton";
 import { PageHeading } from "../components/molecules/PageHeading";
 import { formString, type NewUser, type User } from "../features/users/types";
 import { useUsers } from "../features/users/useUsers";
@@ -15,6 +16,8 @@ export function UsersPage({
 }>) {
   const team = useUsers();
   const [message, setMessage] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [changingRole, setChangingRole] = useState<string | null>(null);
 
   async function create(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -27,6 +30,7 @@ export function UsersPage({
       role: (formString(data, "role") || "collaborator") as Role,
     };
     team.setError("");
+    setCreating(true);
     try {
       await team.create(input);
       form.reset();
@@ -35,11 +39,14 @@ export function UsersPage({
       team.setError(
         cause instanceof Error ? cause.message : "No se pudo crear el usuario.",
       );
+    } finally {
+      setCreating(false);
     }
   }
 
   async function changeRole(user: User, role: Role) {
     team.setError("");
+    setChangingRole(user.id);
     try {
       const updated = await team.changeRole(user, role);
       setMessage(`Rol de ${updated.name} actualizado.`);
@@ -50,6 +57,8 @@ export function UsersPage({
           ? cause.message
           : "No se pudo actualizar el rol.",
       );
+    } finally {
+      setChangingRole(null);
     }
   }
 
@@ -96,7 +105,7 @@ export function UsersPage({
             </select>
           </label>
         </div>
-        <Button type="submit" variant="primary">
+        <Button type="submit" variant="primary" pending={creating}>
           Crear cuenta
         </Button>
       </form>
@@ -106,7 +115,7 @@ export function UsersPage({
         <h2>
           Equipo <span className="count">{team.users.length}</span>
         </h2>
-        {team.loading && <output className="muted">Cargando usuarios…</output>}
+        {team.loading && <div className="table-wrap" role="status" aria-label="Cargando usuarios"><table><tbody>{Array.from({ length: 3 }, (_, index) => <tr key={index}><td><Skeleton width={130} height={16} /></td><td><Skeleton width={190} height={16} /></td><td><Skeleton width={150} height={36} /></td></tr>)}</tbody></table></div>}
         {!team.loading && team.error && !team.users.length && <p className="muted">No se pudo cargar el equipo.</p>}
         {!team.loading && !team.error && !team.users.length && <p className="muted">Aún no hay usuarios.</p>}
         {!team.loading && !!team.users.length && (
@@ -132,9 +141,10 @@ export function UsersPage({
                       >
                         Rol de {user.name}
                       </label>
-                      <select
+                      <span className="role-pending"><select
                         id={`role-${user.id}`}
                         value={user.role}
+                        disabled={changingRole !== null}
                         onChange={(event) =>
                           void changeRole(user, event.target.value as Role)
                         }
@@ -142,7 +152,7 @@ export function UsersPage({
                         <option value="admin">Administrador</option>
                         <option value="collaborator">Colaborador</option>
                         <option value="client">Cliente</option>
-                      </select>
+                      </select>{changingRole === user.id && <span className="spinner" role="status" aria-label="Actualizando rol" />}</span>
                     </td>
                   </tr>
                 ))}

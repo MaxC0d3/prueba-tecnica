@@ -25,7 +25,7 @@ export function LoginPage({ busy, onSignIn }: Readonly<{ busy: boolean; onSignIn
       <label>Email<input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
       <label>Contraseña<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
       {error && <Notice>{error}</Notice>}
-      <Button type="submit" variant="primary" className="full" disabled={busy}>{busy ? 'Ingresando…' : 'Ingresar'}</Button>
+      <Button type="submit" variant="primary" className="full" pending={busy}>Ingresar</Button>
       <p className="auth-link">¿No tienes cuenta? <a href="#register">Regístrate</a></p>
     </form>
   </main>

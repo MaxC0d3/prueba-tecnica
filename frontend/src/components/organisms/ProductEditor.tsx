@@ -57,7 +57,7 @@ export function ProductEditor({ product, saving, onClose, onSave }: Readonly<{
         }} />{product?.image && !values.image && <span id="image-hint" className="field-hint">Se conservará la imagen actual si no seleccionas otra.</span>}</label>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
-      <div className="form-actions"><Button onClick={close}>Cancelar</Button><Button type="submit" variant="primary" disabled={saving}>{saving ? 'Guardando…' : 'Guardar producto'}</Button></div>
+      <div className="form-actions"><Button onClick={close}>Cancelar</Button><Button type="submit" variant="primary" pending={saving}>Guardar producto</Button></div>
     </form>
   </dialog>
 }

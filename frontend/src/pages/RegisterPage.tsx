@@ -94,9 +94,9 @@ export function RegisterPage({
           type="submit"
           variant="primary"
           className="full"
-          disabled={busy}
+          pending={busy}
         >
-          {busy ? "Creando cuenta…" : "Registrarme"}
+          Registrarme
         </Button>
         <p className="auth-link">
           ¿Ya tienes cuenta? <a href="#login">Inicia sesión</a>
