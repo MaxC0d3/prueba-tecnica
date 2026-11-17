@@ -1,0 +1,25 @@
+import express, { type RequestHandler } from 'express'
+import type { Pool } from 'pg'
+import { authRoutes } from './modules/auth/auth.routes.js'
+import { healthRoutes } from './modules/health/health.routes.js'
+import { productsRoutes } from './modules/products/products.routes.js'
+import { usersRoutes } from './modules/users/users.routes.js'
+import { config } from './config.js'
+import { errorHandler } from './shared/error-handler.js'
+import { ApiError } from './shared/api-error.js'
+import { globalRateLimit } from './middleware/rate-limit.js'
+
+const notFound: RequestHandler = (_req, _res, next) => next(new ApiError(404, 'recurso no encontrado'))
+
+export function createApp(pool: Pool) {
+  const app = express()
+  app.disable('x-powered-by')
+  app.use(globalRateLimit())
+  app.use(express.json({ limit: config.BODY_LIMIT }))
+  app.use(healthRoutes(pool))
+  app.use('/api/auth', authRoutes(pool))
+  app.use('/api/products', productsRoutes(pool))
+  app.use('/api/users', usersRoutes(pool))
+  app.use(notFound, errorHandler)
+  return app
+}

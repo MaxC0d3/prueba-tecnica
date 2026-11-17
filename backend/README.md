@@ -1,0 +1,76 @@
+# API de productos Cemaco
+
+API REST en TypeScript, Express y PostgreSQL. La aplicación valida las entradas en los handlers; los servicios y repositorios separan reglas de negocio y acceso a datos.
+
+Para procedimientos operativos y diagnóstico, consulta el [runbook](docs/runbook.md).
+
+Las rutas se agrupan por módulo en `src/modules/`; cada módulo separa `*.routes.ts`, `*.handler.ts`, `*.service.ts`, `*.repository.ts` y sus esquemas. `src/middleware/` contiene autenticación y autorización compartidas.
+
+## Requisitos y arranque local
+
+Requiere Node.js, pnpm y Docker Compose.
+
+```sh
+pnpm install
+cp .env.example .env
+```
+
+Edita `.env` y reemplaza `JWT_SECRET` por un secreto aleatorio de al menos 32 caracteres. Las credenciales en `docker-compose.yml` son solo para desarrollo local.
+
+```sh
+docker compose up -d postgres
+pnpm db:migrate
+```
+
+Crea el administrador inicial una sola vez. El comando es idempotente y lee la contraseña del entorno, no de argumentos:
+
+```sh
+BOOTSTRAP_ADMIN_NAME='Admin' BOOTSTRAP_ADMIN_EMAIL='admin@example.com' BOOTSTRAP_ADMIN_PASSWORD='una-contraseña-larga' pnpm db:seed-admin
+```
+
+Después inicia la API:
+
+```sh
+pnpm dev
+```
+
+`GET /healthz` responde `200` cuando PostgreSQL está disponible. `pnpm build`, `pnpm lint` y `pnpm test` ejecutan compilación, lint y pruebas. Husky ejecuta `pnpm lint` antes de cada commit.
+
+## API
+
+Todos los endpoints bajo `/api` requieren `Authorization: Bearer <JWT>`, excepto `POST /api/auth/login` y `POST /api/auth/register`. El token dura una hora; el rol firmado se compara con PostgreSQL en cada solicitud. El administrador puede leer, crear, actualizar y eliminar productos; el colaborador puede leer, crear y actualizar.
+
+Las cinco rutas autenticadas de escritura requieren `Idempotency-Key: <UUID>`. Genera una clave nueva por operación lógica y reutilízala en sus reintentos. Durante 24 horas, la misma clave del mismo usuario y la misma petición devuelve el estado y cuerpo originales sin repetir la escritura; reutilizarla con otro método, ruta o cuerpo devuelve `409`. La escritura y su recibo se confirman en una sola transacción. Los recibos vencidos de claves reutilizadas se eliminan automáticamente; programa `DELETE FROM idempotency_receipts WHERE expires_at < NOW()` periódicamente para depurar el resto.
+
+La API limita cada IP a 20 solicitudes cada 5 segundos y cada email normalizado a 5 intentos de login por minuto. Al superar el límite responde HTTP `429` con `Retry-After`. Los contadores viven en la memoria de cada proceso.
+
+| Método | Ruta | Permiso | Resultado |
+|---|---|---|---|
+| POST | `/api/auth/login` | Público | JWT de acceso |
+| GET | `/api/products?quantity=12&limit=20&cursor=...` | Admin, collaborator | Página de productos |
+| GET | `/api/products/:id` | Admin, collaborator | Producto |
+| POST | `/api/products` | Admin, collaborator | Producto creado (201) |
+| PATCH | `/api/products/:id` | Admin, collaborator | Producto actualizado |
+| DELETE | `/api/products/:id` | Admin | Sin cuerpo (204) |
+| POST | `/api/users` | Admin | Usuario creado (201) |
+| PATCH | `/api/users/:id/role` | Admin | Rol actualizado |
+
+El listado se ordena por `created_at, id`; `quantity` filtra por igualdad. El límite predeterminado es 20 y el máximo 100. La respuesta contiene `items` y `nextCursor`, que será `null` en la última página. Reutiliza el cursor con el mismo filtro.
+
+Los productos requieren `name` (1–250 caracteres), `description`, `price` (número no negativo), `quantity` (entero no negativo) y `sku` (entero). `image` es opcional y se envía como base64. En actualizaciones parciales se envía al menos un campo.
+
+El login recibe `{ "email": "admin@example.com", "password": "..." }` y responde `{ "accessToken": "..." }`. Para crear un usuario envía `{ "name": "Colaborador", "email": "colaborador@example.com", "password": "una-contraseña-larga", "role": "collaborator" }`. La contraseña debe tener de 12 a 256 caracteres. Para cambiar el rol envía `{ "role": "admin" }` o `{ "role": "collaborator" }` a `/api/users/:id/role`; el sistema no permite degradar al último administrador.
+
+Los errores usan `{ "error": "..." }`: `400` para entradas inválidas, `401` para autenticación fallida, `403` para permisos insuficientes, `404` para recursos inexistentes, `409` para conflictos como email duplicado o último administrador y `429` para límites de solicitudes.
+
+## Pruebas de integración
+
+Las pruebas unitarias corren con `pnpm test`. Para probar la API contra PostgreSQL, crea una base aislada `cemaco_test` y ejecuta las migraciones contra ella:
+
+```sh
+docker compose exec postgres createdb -U cemaco cemaco_test
+DATABASE_URL='postgres://cemaco:cemaco@localhost:5432/cemaco_test' pnpm db:migrate
+TEST_DATABASE_URL='postgres://cemaco:cemaco@localhost:5432/cemaco_test' JWT_SECRET='test-secret-change-this-to-at-least-32-chars' pnpm test
+```
+
+La suite de integración limpia las tablas de esa base. No apuntes `TEST_DATABASE_URL` a datos que quieras conservar.

@@ -14,6 +14,7 @@ El backend está vacío y no ofrece una API para administrar productos ni proteg
 - Proteger las rutas con autenticación y RBAC: administrador con lectura, creación, actualización y eliminación de productos; colaborador con lectura, creación y actualización.
 - Restringir al administrador los endpoints de administración de usuarios y roles: aprovisionar usuarios y modificar el rol de una cuenta existente entre `admin` y `collaborator`.
 - Validar que la identidad (email) del token corresponda al usuario autenticado al acceder a recursos protegidos, sin aceptar identidad suministrada por el cliente para autorizar operaciones.
+- Limitar las solicitudes de toda la API por IP y los intentos de login por email normalizado, con respuesta HTTP 429 al superar cada umbral.
 
 ## Capabilities
 
@@ -22,6 +23,7 @@ El backend está vacío y no ofrece una API para administrar productos ni proteg
 - `product-catalog`: Consulta paginada y filtrada de productos, validación de datos y operaciones de creación, actualización y eliminación sujetas a permisos.
 - `user-authentication`: Login, emisión y validación de JWT, y almacenamiento seguro de credenciales.
 - `role-access-control`: Permisos por rol para productos y acceso exclusivo de administrador a la administración de usuarios y roles.
+- `api-rate-limiting`: Control de frecuencia global y protección adicional del inicio de sesión.
 
 ### Modified Capabilities
 

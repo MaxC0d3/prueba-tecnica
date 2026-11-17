@@ -1,0 +1,44 @@
+import { useState, type FormEvent } from 'react'
+import { Button } from '../atoms/Button'
+import { fileToBase64, productFields, type Product, type ProductFields, validateProduct } from '../../features/products/types'
+
+export function ProductEditor({ product, saving, onClose, onSave }: {
+  product: Product | null
+  saving: boolean
+  onClose: () => void
+  onSave: (values: ProductFields) => Promise<void>
+}) {
+  const [values, setValues] = useState<ProductFields>(() => product ? productFields(product) : { name: '', description: '', price: '', quantity: '', sku: '' })
+  const [error, setError] = useState('')
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const errors = validateProduct(values)
+    if (errors.length) { setError(errors.join(' ')); return }
+    setError('')
+    try { await onSave(values) }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo guardar el producto.') }
+  }
+
+  return <div className="modal-backdrop" role="presentation"><section className="panel editor" role="dialog" aria-modal="true" aria-labelledby="editor-title">
+    <div className="panel-heading"><h2 id="editor-title">{product ? 'Editar producto' : 'Nuevo producto'}</h2><Button variant="quiet" className="icon-button" aria-label="Cerrar formulario" onClick={onClose}>×</Button></div>
+    <form onSubmit={submit}>
+      <div className="form-grid">
+        <label>Nombre<input required maxLength={250} value={values.name} onChange={(event) => setValues({ ...values, name: event.target.value })} /></label>
+        <label>SKU<input required type="number" step="1" value={values.sku} onChange={(event) => setValues({ ...values, sku: event.target.value })} /></label>
+        <label>Precio<input required type="number" min="0" step="any" value={values.price} onChange={(event) => setValues({ ...values, price: event.target.value })} /></label>
+        <label>Cantidad<input required type="number" min="0" step="1" value={values.quantity} onChange={(event) => setValues({ ...values, quantity: event.target.value })} /></label>
+        <label className="span-2">Descripción<textarea rows={3} value={values.description} onChange={(event) => setValues({ ...values, description: event.target.value })} /></label>
+        <label className="span-2">Imagen<input type="file" accept="image/*" onChange={async (event) => {
+          const file = event.target.files?.[0]
+          if (!file) return
+          if (!file.type.startsWith('image/')) { setError('Selecciona un archivo de imagen válido.'); return }
+          try { const image = await fileToBase64(file); setValues((current) => ({ ...current, image })); setError('') }
+          catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo leer la imagen.') }
+        }} />{product?.image && !values.image && <span className="field-hint">Se conservará la imagen actual si no seleccionas otra.</span>}</label>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="form-actions"><Button onClick={onClose}>Cancelar</Button><Button type="submit" variant="primary" disabled={saving}>{saving ? 'Guardando…' : 'Guardar producto'}</Button></div>
+    </form>
+  </section></div>
+}

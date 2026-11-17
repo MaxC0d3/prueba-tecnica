@@ -1,0 +1,74 @@
+.site-layout { min-height: 100vh; display: flex; flex-direction: column; }
+.site-layout > .app-shell, .site-layout > .login-page { flex: 1; }
+.site-header { background: #fff; color: #000; border-bottom: 1px solid #e4e6ed; }
+.site-header a, .site-footer a { color: inherit; text-decoration: none; }
+.site-header a:hover, .site-footer a:hover { color: #101e8d; text-decoration: underline; }
+.site-header-top, .site-header-main, .site-footer-ctas, .site-footer-body { max-width: 1280px; margin-inline: auto; }
+.site-header-top { min-height: 43px; display: flex; align-items: center; gap: 20px; padding: 4px 24px; border-bottom: 1px solid #e8e9ee; font-size: 11px; }
+.site-brand-tabs { display: flex; align-items: center; gap: 12px; flex: none; font-weight: 700; }
+.site-brand-tabs a { display: inline-flex; align-items: center; min-height: 28px; }
+.site-brand-tabs img { display: block; max-width: 92px; max-height: 27px; object-fit: contain; }
+.site-promotions { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; justify-content: center; flex-wrap: wrap; }
+.site-promotions span + span::before { content: '|'; color: #a4a6b3; margin-right: 10px; }
+.site-promotions a { text-decoration: underline; }
+.site-company-link { flex: none; font-weight: 600; }
+.site-header-main { min-height: 80px; display: flex; align-items: center; gap: 28px; padding: 12px 24px; }
+.site-main-logo { flex: none; }
+.site-main-logo img { display: block; width: 162px; max-height: 55px; object-fit: contain; }
+.site-search { position: relative; flex: 1; }
+.site-search input { height: 44px; padding-right: 48px; border: 1px solid #bec1cd; border-radius: 24px; background: #fff; color: #000; opacity: 1; }
+.site-search input:disabled { background: #fff; color: #000; cursor: default; }
+.site-search input::placeholder { color: #686b77; opacity: 1; }
+.site-search svg { position: absolute; top: 11px; right: 15px; width: 22px; height: 22px; fill: none; stroke: #101e8d; stroke-width: 2; stroke-linecap: round; }
+.site-login { display: inline-flex; align-items: center; gap: 8px; flex: none; font-size: 13px; font-weight: 650; }
+.site-login svg, .site-cart svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.site-cart { display: inline-flex; align-items: center; flex: none; }
+.site-footer { padding: 0; border-top: 3px solid #101e8d; background: #f6f7fa; color: #000; text-align: left; font-size: 13px; }
+.site-footer-ctas { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 19px 24px; border-bottom: 1px solid #d9dce7; font-weight: 700; }
+.site-footer-body { display: grid; grid-template-columns: minmax(225px, 1.2fr) minmax(430px, 2.2fr) minmax(210px, 1fr); gap: 38px; padding: 32px 24px 40px; }
+.site-footer-logo { display: inline-block; margin-bottom: 22px; color: #101e8d !important; font-size: 28px; font-weight: 850; letter-spacing: -.04em; }
+.site-footer-identity p { margin-bottom: 10px; }
+.site-footer-social { display: flex; flex-wrap: wrap; gap: 7px 13px; line-height: 1.6; }
+.site-footer-social + p { margin: 14px 0 6px; font-weight: 700; }
+.site-footer-newsletter { margin-top: 25px; }
+.site-footer h2 { margin: 0 0 12px; color: #000; font-size: 15px; font-weight: 750; }
+.site-footer-newsletter label { margin-bottom: 10px; color: #000; font-weight: 500; }
+.site-footer-newsletter > div { display: flex; gap: 7px; }
+.site-footer-newsletter input { min-width: 0; }
+.site-footer-newsletter input:disabled { background: #fff; opacity: 1; }
+.site-footer-newsletter button { flex: none; background: #101e8d; color: #fff; opacity: 1; cursor: default; }
+.site-footer-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.site-footer-links section { display: flex; flex-direction: column; align-items: start; gap: 10px; }
+.site-footer-links h2:not(:first-child) { margin-top: 22px; }
+.site-footer-aside { display: flex; flex-direction: column; justify-content: space-between; gap: 30px; }
+.site-reviews { display: flex; flex-direction: column; align-items: start; gap: 3px; font-size: 12px; }
+.site-reviews img { width: 110px; height: auto; }
+.site-reviews strong { color: #101e8d; font-size: 16px; }
+.site-badge { display: flex; align-items: start; gap: 13px; }
+.site-badge img { width: 62px; height: 102px; object-fit: contain; }
+.site-badge p { line-height: 1.5; }
+.site-badge a { color: #101e8d; font-weight: 700; }
+.site-footer-legal { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; }
+@media (max-width: 1000px) {
+  .site-header-top { flex-wrap: wrap; }
+  .site-promotions { justify-content: start; order: 3; width: 100%; flex-basis: 100%; }
+  .site-company-link { margin-left: auto; }
+  .site-footer-body { grid-template-columns: minmax(220px, 1fr) minmax(430px, 2fr); }
+  .site-footer-aside { grid-column: 1 / -1; flex-direction: row; }
+}
+@media (max-width: 700px) {
+  .site-header-top { padding: 7px 16px; }
+  .site-promotions { gap: 5px 10px; line-height: 1.4; }
+  .site-header-main { flex-wrap: wrap; gap: 12px 18px; padding: 10px 16px; }
+  .site-main-logo img { width: 120px; }
+  .site-search { flex: 1 0 100%; order: 4; }
+  .site-login { margin-left: auto; }
+  .site-footer-ctas { justify-content: start; padding-inline: 16px; }
+  .site-footer-body { display: flex; flex-direction: column; gap: 28px; padding: 28px 16px 36px; }
+  .site-footer-links { gap: 18px; }
+  .site-footer-aside { flex-direction: column; }
+}
+@media (max-width: 480px) {
+  .site-footer-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .site-footer-newsletter > div { flex-wrap: wrap; }
+}

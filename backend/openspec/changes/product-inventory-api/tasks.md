@@ -18,7 +18,8 @@
 - [ ] 3.2 Implementar middleware que resuelve email y rol actuales desde la cuenta persistida y aplica RBAC; verificar 401 para identidad ausente o desconocida, 403 para rol sin permiso y rechazo de identidad suministrada por el cliente.
 - [ ] 3.3 Añadir `POST /api/users` restringido a admin con validación de email y rol; verificar creación HTTP 201 sin secretos, rechazo HTTP 403 para collaborator, HTTP 400 para datos inválidos y HTTP 409 para email duplicado.
 - [ ] 3.4 Añadir `PATCH /api/users/:id/role` restringido a admin; verificar cambio efectivo del rol, HTTP 403 para collaborator, HTTP 400 para UUID o rol inválido, HTTP 404 para cuenta inexistente y HTTP 409 al intentar degradar al último admin.
-- [ ] 3.5 Documentar login, aprovisionamiento y modificación de roles, autenticación y permisos en el contrato HTTP; verificar que rutas, cuerpos, respuestas y errores coincidan con los handlers.
+- [ ] 3.5 Documentar login, aprovisionamiento y modificación de roles, autenticación, permisos y límites de frecuencia en el contrato HTTP; verificar que rutas, cuerpos, respuestas y errores coincidan con los handlers.
+- [ ] 3.6 Aplicar con una librería límites de 20 solicitudes por cinco segundos por IP en toda la API y cinco intentos por minuto por email normalizado en login; verificar HTTP 429 y `Retry-After` en los intentos 21 y 6, y el respaldo por IP cuando falta email.
 
 ## 4. Catálogo de productos
 
