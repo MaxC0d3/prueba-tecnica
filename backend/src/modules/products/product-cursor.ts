@@ -3,7 +3,7 @@ import { ApiError } from '../../shared/api-error.js'
 import { productIdSchema } from './products.schema.js'
 
 const cursorSchema = z.object({
-  createdAt: z.string().datetime(),
+  createdAt: z.iso.datetime(),
   id: productIdSchema,
   quantity: z.number().int().nonnegative().nullable()
 }).strict()

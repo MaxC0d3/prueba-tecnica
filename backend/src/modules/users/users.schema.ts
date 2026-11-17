@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 export const roleSchema = z.enum(['admin', 'collaborator', 'client'])
-const emailSchema = z.string().trim().email().max(250).transform((email) => email.toLowerCase())
+const emailSchema = z.string().trim().pipe(z.email().max(250)).transform((email) => email.toLowerCase())
 const passwordSchema = z.string().min(12).max(256)
 
 export const createUserSchema = z.object({
@@ -18,4 +18,4 @@ export const seedAdminSchema = z.object({
   password: passwordSchema
 }).strict()
 
-export const userIdSchema = z.string().uuid()
+export const userIdSchema = z.uuid()

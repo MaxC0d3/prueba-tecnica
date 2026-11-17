@@ -6,12 +6,12 @@ import type { QueryClient } from '../../shared/query-client.js'
 import type { Role } from '../../shared/types.js'
 import type { z } from 'zod'
 import { createUserSchema, seedAdminSchema } from './users.schema.js'
-import { changeUserRole, findUserByEmail, insertUser, listUsers } from './users.repository.js'
+import { changeUserRole, findUserByEmail, insertUser } from './users.repository.js'
 
 type CreateUserInput = z.infer<typeof createUserSchema>
 type SeedAdminInput = z.infer<typeof seedAdminSchema>
 
-export { listUsers }
+export { listUsers } from './users.repository.js'
 
 export async function createUser(pool: QueryClient, input: CreateUserInput) {
   const salt = randomBytes(16)

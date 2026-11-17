@@ -15,7 +15,8 @@ function serialize(row: ProductRow): Product {
 }
 
 function imageBytes(image: string | null | undefined): Buffer | null | undefined {
-  return image === undefined ? undefined : image ? Buffer.from(image, 'base64') : null
+  if (image === undefined) return undefined
+  return image ? Buffer.from(image, 'base64') : null
 }
 
 export async function createProduct(pool: QueryClient, input: ProductInput): Promise<Product> {

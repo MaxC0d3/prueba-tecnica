@@ -17,7 +17,7 @@ export function authenticate(pool: Pool): RequestHandler {
       const role = roleSchema.safeParse(decoded.role)
       if (!role.success) throw new ApiError(401, 'token inválido')
       const user = await findUserByEmail(pool, decoded.email)
-      if (!user || user.role !== role.data) throw new ApiError(401, 'token inválido')
+      if (user?.role !== role.data) throw new ApiError(401, 'token inválido')
       res.locals.authRole = role.data
       res.locals.user = user
       next()

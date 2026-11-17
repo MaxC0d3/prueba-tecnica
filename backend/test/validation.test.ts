@@ -17,12 +17,14 @@ test('cursor retains ordering key and quantity filter', () => {
   const cursor = { createdAt: '2026-01-01T00:00:00.000Z', id: 'ca60a0c2-86bc-4fd9-a21c-93c3cc7a5510', quantity: 3 }
   assert.deepEqual(decodeCursor(encodeCursor(cursor), 3), cursor)
   assert.throws(() => decodeCursor(encodeCursor(cursor), 4), /cursor inválido/)
+  assert.throws(() => decodeCursor(encodeCursor({ ...cursor, createdAt: 'not-a-date' }), 3), /cursor inválido/)
 })
 
 test('product validation accepts image bytes and rejects other files', () => {
   const product = { name: 'Mesa', description: 'Madera', price: 12.5, quantity: 1, sku: 5, image: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0]).toString('base64') }
   assert.equal(createProductSchema.parse(product).name, 'Mesa')
   assert.equal(createProductSchema.safeParse({ ...product, quantity: -1 }).success, false)
+  assert.equal(createProductSchema.safeParse({ ...product, price: Infinity }).success, false)
   assert.equal(createProductSchema.safeParse({ ...product, image: '%%%not-base64%%%' }).success, false)
   assert.equal(createProductSchema.safeParse({ ...product, image: Buffer.from('%PDF-1.4').toString('base64') }).success, false)
   assert.equal(updateProductSchema.safeParse({ image: Buffer.from('<svg/>').toString('base64') }).success, false)

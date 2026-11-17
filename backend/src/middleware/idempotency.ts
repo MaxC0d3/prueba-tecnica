@@ -14,7 +14,7 @@ export async function respondIdempotently(
   res: Response,
   execute: (client: PoolClient) => Promise<Result>
 ): Promise<void> {
-  const key = parse(z.string().uuid(), req.header('Idempotency-Key'))
+  const key = parse(z.uuid(), req.header('Idempotency-Key'))
   const userId = res.locals.user?.id
   if (!userId) throw new ApiError(401, 'autenticación requerida')
   const fingerprint = createHash('sha256')
@@ -47,7 +47,7 @@ export async function respondIdempotently(
         [userId, key]
       )
       const receipt = rows[0]
-      if (!receipt || receipt.fingerprint !== fingerprint) throw new ApiError(409, 'clave de idempotencia reutilizada para otra solicitud')
+      if (receipt?.fingerprint !== fingerprint) throw new ApiError(409, 'clave de idempotencia reutilizada para otra solicitud')
       result = { status: receipt.status, body: receipt.body }
     }
     await client.query('COMMIT')
