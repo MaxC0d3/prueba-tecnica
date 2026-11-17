@@ -18,7 +18,7 @@ export function LoginPage({ busy, onSignIn }: { busy: boolean; onSignIn: (email:
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo iniciar sesión.') }
   }
 
-  return <main className="login-page">
+  return <main id="login" className="login-page">
     <form className="login-card" onSubmit={submit} aria-labelledby="login-title">
       <p className="eyebrow">CEMACO · INVENTARIO</p><h1 id="login-title">Iniciar sesión</h1>
       <p className="muted">Ingresa con tu cuenta para administrar productos.</p>

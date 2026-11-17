@@ -18,7 +18,7 @@ export function RegisterPage({ busy, onRegister }: { busy: boolean; onRegister: 
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo crear la cuenta.') }
   }
 
-  return <main className="login-page">
+  return <main id="register" className="login-page">
     <form className="login-card" onSubmit={submit} aria-labelledby="register-title">
       <p className="eyebrow">CEMACO · INVENTARIO</p><h1 id="register-title">Crear cuenta</h1>
       <p className="muted">Regístrate para solicitar acceso a productos.</p>

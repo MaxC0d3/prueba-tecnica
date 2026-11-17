@@ -32,8 +32,12 @@ export function useSession() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: email.trim(), password }),
       })
+      if (!response.ok) {
+        const error = await response.json().catch(() => null) as { error?: string } | null
+        throw new Error(error?.error || 'No se pudo crear la cuenta.')
+      }
       const result = await response.json().catch(() => null) as { accessToken?: string; error?: string } | null
-      if (!response.ok || !result?.accessToken) {
+      if (!result?.accessToken) {
         throw new Error(result?.error || 'No se pudo crear la cuenta.')
       }
       if (saveSession(result.accessToken) !== 'client') {
@@ -63,8 +67,12 @@ async function apiLogin(email: string, password: string): Promise<{ accessToken:
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: email.trim(), password }),
   })
+  if (!response.ok) {
+    const error = await response.json().catch(() => null) as { error?: string } | null
+    throw new Error(error?.error || 'Credenciales inválidas o respuesta de sesión incompleta.')
+  }
   const result = await response.json().catch(() => null) as { accessToken?: string; error?: string } | null
-  if (!response.ok || !result?.accessToken) {
+  if (!result?.accessToken) {
     throw new Error(result?.error || 'Credenciales inválidas o respuesta de sesión incompleta.')
   }
   return { accessToken: result.accessToken }

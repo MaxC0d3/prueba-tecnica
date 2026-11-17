@@ -9,7 +9,7 @@ export function ProductCard({ product, role, onEdit, onDelete }: {
   onDelete: () => void
 }) {
   return <article className="product-card">
-    <div className="product-art" aria-hidden="true">{product.image ? <span>Imagen</span> : <span>✳</span>}</div>
+    <div className="product-art" aria-hidden="true">{product.image ? <img src={`data:image/png;base64,${product.image}`} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <span>✳</span>}</div>
     <div className="product-info">
       <div className="product-title"><h2>{product.name}</h2><span className="sku">SKU {product.sku}</span></div>
       <p className="description">{product.description || 'Sin descripción'}</p>

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '../atoms/Button'
 import { fileToBase64, productFields, type Product, type ProductFields, validateProduct } from '../../features/products/types'
 
@@ -10,6 +10,18 @@ export function ProductEditor({ product, saving, onClose, onSave }: {
 }) {
   const [values, setValues] = useState<ProductFields>(() => product ? productFields(product) : { name: '', description: '', price: '', quantity: '', sku: '' })
   const [error, setError] = useState('')
+  const dialogRef = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    dialog?.showModal()
+    return () => dialog?.close()
+  }, [])
+
+  function close() {
+    dialogRef.current?.close()
+    onClose()
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -20,8 +32,8 @@ export function ProductEditor({ product, saving, onClose, onSave }: {
     catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo guardar el producto.') }
   }
 
-  return <div className="modal-backdrop" role="presentation"><section className="panel editor" role="dialog" aria-modal="true" aria-labelledby="editor-title">
-    <div className="panel-heading"><h2 id="editor-title">{product ? 'Editar producto' : 'Nuevo producto'}</h2><Button variant="quiet" className="icon-button" aria-label="Cerrar formulario" onClick={onClose}>×</Button></div>
+  return <dialog ref={dialogRef} className="panel editor" aria-labelledby="editor-title" onCancel={(event) => { event.preventDefault(); close() }}>
+    <div className="panel-heading"><h2 id="editor-title">{product ? 'Editar producto' : 'Nuevo producto'}</h2><Button variant="quiet" className="icon-button" aria-label="Cerrar formulario" autoFocus onClick={close}>×</Button></div>
     <form onSubmit={submit}>
       <div className="form-grid">
         <label>Nombre<input required maxLength={250} value={values.name} onChange={(event) => setValues({ ...values, name: event.target.value })} /></label>
@@ -29,16 +41,17 @@ export function ProductEditor({ product, saving, onClose, onSave }: {
         <label>Precio<input required type="number" min="0" step="any" value={values.price} onChange={(event) => setValues({ ...values, price: event.target.value })} /></label>
         <label>Cantidad<input required type="number" min="0" step="1" value={values.quantity} onChange={(event) => setValues({ ...values, quantity: event.target.value })} /></label>
         <label className="span-2">Descripción<textarea rows={3} value={values.description} onChange={(event) => setValues({ ...values, description: event.target.value })} /></label>
-        <label className="span-2">Imagen<input type="file" accept="image/*" onChange={async (event) => {
+        <label className="span-2">Imagen<input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" onChange={async (event) => {
           const file = event.target.files?.[0]
           if (!file) return
-          if (!file.type.startsWith('image/')) { setError('Selecciona un archivo de imagen válido.'); return }
+          if (!['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif'].includes(file.type)) { setError('Selecciona una imagen PNG, JPEG, GIF, WebP o AVIF.'); return }
+          if (file.size > 300 * 1024 * 1024) { setError('La imagen no puede superar 300 MB.'); return }
           try { const image = await fileToBase64(file); setValues((current) => ({ ...current, image })); setError('') }
           catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo leer la imagen.') }
         }} />{product?.image && !values.image && <span className="field-hint">Se conservará la imagen actual si no seleccionas otra.</span>}</label>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
-      <div className="form-actions"><Button onClick={onClose}>Cancelar</Button><Button type="submit" variant="primary" disabled={saving}>{saving ? 'Guardando…' : 'Guardar producto'}</Button></div>
+      <div className="form-actions"><Button onClick={close}>Cancelar</Button><Button type="submit" variant="primary" disabled={saving}>{saving ? 'Guardando…' : 'Guardar producto'}</Button></div>
     </form>
-  </section></div>
+  </dialog>
 }

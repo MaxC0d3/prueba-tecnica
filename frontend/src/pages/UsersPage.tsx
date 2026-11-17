@@ -32,7 +32,7 @@ export function UsersPage({ email, onRoleChange }: { email: string; onRoleChange
     } catch (cause) { team.setError(cause instanceof Error ? cause.message : 'No se pudo actualizar el rol.') }
   }
 
-  return <section className="content" aria-labelledby="users-title">
+  return <section id="users" className="content" aria-labelledby="users-title">
     <PageHeading id="users-title" eyebrow="ADMINISTRACIÓN" title="Usuarios y roles" description="Crea cuentas y administra permisos de acceso." />
     <form className="panel user-create" onSubmit={create}>
       <h2>Crear usuario</h2>

@@ -13,10 +13,10 @@ export const SiteHeader = <header className="site-header">
   </div>
   <div className="site-header-main">
     <a className="site-main-logo" href="/" aria-label="Cemaco"><img src="https://cemacogt.vtexassets.com/arquivos/CemacoHome2IONew.png" alt="Cemaco" /></a>
-    <div className="site-search" role="search" aria-label="Búsqueda de Cemaco">
+    <search className="site-search" aria-label="Búsqueda de Cemaco">
       <input type="search" placeholder="¿Qué estás buscando?" aria-label="¿Qué estás buscando?" disabled />
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="7" /><path d="m16 16 5 5" /></svg>
-    </div>
+    </search>
     <a className="site-login" href="#login">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><circle cx="12" cy="9" r="3" /><path d="M5 19c1.5-3.2 4-4.8 7-4.8s5.5 1.6 7 4.8" /></svg>
       <span>Iniciar sesión</span>

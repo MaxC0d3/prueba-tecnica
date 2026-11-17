@@ -15,11 +15,10 @@ export function createApp(pool: Pool) {
   const app = express()
   app.disable('x-powered-by')
   app.use(globalRateLimit())
-  app.use(express.json({ limit: config.BODY_LIMIT }))
   app.use(healthRoutes(pool))
-  app.use('/api/auth', authRoutes(pool))
+  app.use('/api/auth', express.json({ limit: config.BODY_LIMIT }), authRoutes(pool))
   app.use('/api/products', productsRoutes(pool))
-  app.use('/api/users', usersRoutes(pool))
+  app.use('/api/users', express.json({ limit: config.BODY_LIMIT }), usersRoutes(pool))
   app.use(notFound, errorHandler)
   return app
 }

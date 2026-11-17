@@ -26,7 +26,7 @@ export function ProductsPage({ role }: { role: StaffRole }) {
     catch (cause) { catalog.setError(cause instanceof Error ? cause.message : 'No se pudo eliminar el producto.') }
   }
 
-  return <section className="content" aria-labelledby="products-title">
+  return <section id="products" className="content" aria-labelledby="products-title">
     <PageHeading id="products-title" eyebrow="INVENTARIO" title="Productos" description="Consulta y actualiza el catálogo."
       action={<Button variant="primary" onClick={() => { setMessage(''); setEditor(null) }}>＋ Nuevo producto</Button>} />
     <section className="panel filter-panel" aria-label="Filtros de productos">
