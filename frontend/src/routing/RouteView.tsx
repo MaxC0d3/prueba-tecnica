@@ -9,7 +9,7 @@ import type { Page } from './useHashPage'
 
 type Session = ReturnType<typeof useSession>
 
-export function RouteView({ session, page }: { session: Session; page: Page }) {
+export function RouteView({ session, page }: Readonly<{ session: Session; page: Page }>) {
   if (!session.role) {
     if (page === 'register') return <RegisterPage busy={session.busy} onRegister={session.register} />
     return <LoginPage busy={session.busy} onSignIn={session.signIn} />

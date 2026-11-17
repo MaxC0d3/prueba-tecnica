@@ -2,12 +2,12 @@ import type { Product } from '../../features/products/types'
 import type { StaffRole } from '../../auth/session'
 import { Button } from '../atoms/Button'
 
-export function ProductCard({ product, role, onEdit, onDelete }: {
+export function ProductCard({ product, role, onEdit, onDelete }: Readonly<{
   product: Product
   role: StaffRole
   onEdit: () => void
   onDelete: () => void
-}) {
+}>) {
   return <article className="product-card">
     <div className="product-art" aria-hidden="true">{product.image ? <img src={`data:image/png;base64,${product.image}`} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <span>✳</span>}</div>
     <div className="product-info">

@@ -1,13 +1,13 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type SubmitEvent } from 'react'
 import { Button } from '../components/atoms/Button'
 import { Notice } from '../components/atoms/Notice'
 
-export function LoginPage({ busy, onSignIn }: { busy: boolean; onSignIn: (email: string, password: string) => Promise<boolean> }) {
+export function LoginPage({ busy, onSignIn }: Readonly<{ busy: boolean; onSignIn: (email: string, password: string) => Promise<boolean> }>) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
     try {

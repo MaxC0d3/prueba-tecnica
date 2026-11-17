@@ -8,7 +8,7 @@ import type { StaffRole } from '../auth/session'
 import { useProducts } from '../features/products/useProducts'
 import type { Product, ProductFields } from '../features/products/types'
 
-export function ProductsPage({ role }: { role: StaffRole }) {
+export function ProductsPage({ role }: Readonly<{ role: StaffRole }>) {
   const catalog = useProducts()
   const [editor, setEditor] = useState<Product | null | undefined>(undefined)
   const [message, setMessage] = useState('')
@@ -37,8 +37,10 @@ export function ProductsPage({ role }: { role: StaffRole }) {
     {catalog.error && <Notice>{catalog.error}</Notice>}{message && <Notice kind="success">{message}</Notice>}
     {editor !== undefined && <ProductEditor product={editor} saving={catalog.saving} onClose={() => setEditor(undefined)} onSave={save} />}
     <section className="product-list" aria-label="Listado de productos">
-      {catalog.loading ? <div className="panel empty"><p className="muted">Cargando productos…</p></div> : catalog.products.length === 0 && !catalog.error ? <div className="panel empty"><span className="empty-icon">□</span><h2>Sin productos</h2><p className="muted">No encontramos productos para este filtro.</p></div> : catalog.products.map((product) => <ProductCard key={product.id} product={product} role={role} onEdit={() => { setMessage(''); setEditor(product) }} onDelete={() => void remove(product)} />)}
+      {catalog.loading && <div className="panel empty"><p className="muted">Cargando productos…</p></div>}
+      {!catalog.loading && catalog.products.length === 0 && !catalog.error && <div className="panel empty"><span className="empty-icon">□</span><h2>Sin productos</h2><p className="muted">No encontramos productos para este filtro.</p></div>}
+      {!catalog.loading && catalog.products.map((product) => <ProductCard key={product.id} product={product} role={role} onEdit={() => { setMessage(''); setEditor(product) }} onDelete={() => void remove(product)} />)}
     </section>
-    <div className="pagination"><span role="status">{catalog.loading ? 'Cargando productos…' : `${catalog.products.length} productos en la página ${catalog.pageNumber}`}</span><div><Button disabled={catalog.pageNumber === 1} onClick={catalog.previousPage}>Anterior</Button><Button disabled={!catalog.nextCursor} onClick={catalog.nextPage}>Siguiente</Button></div></div>
+    <div className="pagination"><output>{catalog.loading ? 'Cargando productos…' : `${catalog.products.length} productos en la página ${catalog.pageNumber}`}</output><div><Button disabled={catalog.pageNumber === 1} onClick={catalog.previousPage}>Anterior</Button><Button disabled={!catalog.nextCursor} onClick={catalog.nextPage}>Siguiente</Button></div></div>
   </section>
 }

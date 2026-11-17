@@ -78,7 +78,7 @@ export function useProducts() {
 
   function previousPage() {
     if (!cursors.length) return
-    const previous = cursors.length > 1 ? cursors[cursors.length - 2] : undefined
+    const previous = cursors.at(-2)
     setCursors((current) => current.slice(0, -1))
     void load(previous, appliedQuantity)
   }

@@ -13,5 +13,8 @@ function getHash() {
 
 export function useHashPage(): Page {
   const hash = useSyncExternalStore(subscribe, getHash, () => '#login')
-  return hash === '#users' ? 'users' : hash === '#products' ? 'products' : hash === '#register' ? 'register' : 'login'
+  if (hash === '#users') return 'users'
+  if (hash === '#products') return 'products'
+  if (hash === '#register') return 'register'
+  return 'login'
 }

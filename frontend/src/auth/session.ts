@@ -7,7 +7,7 @@ function tokenPayload(token: string): { sub: string; role: Role; exp: number } |
   try {
     const encoded = token.split('.')[1]
     if (!encoded) return null
-    const payload = JSON.parse(atob(encoded.replace(/-/g, '+').replace(/_/g, '/'))) as { sub?: unknown; role?: unknown; exp?: unknown }
+    const payload = JSON.parse(atob(encoded.replaceAll('-', '+').replaceAll('_', '/'))) as { sub?: unknown; role?: unknown; exp?: unknown }
     if (typeof payload.sub !== 'string' || !payload.sub ||
       (payload.role !== 'admin' && payload.role !== 'collaborator' && payload.role !== 'client') ||
       typeof payload.exp !== 'number' || payload.exp <= Math.floor(Date.now() / 1000)) return null

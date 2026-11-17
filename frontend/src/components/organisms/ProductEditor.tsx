@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { Button } from '../atoms/Button'
 import { fileToBase64, productFields, type Product, type ProductFields, validateProduct } from '../../features/products/types'
 
-export function ProductEditor({ product, saving, onClose, onSave }: {
+export function ProductEditor({ product, saving, onClose, onSave }: Readonly<{
   product: Product | null
   saving: boolean
   onClose: () => void
   onSave: (values: ProductFields) => Promise<void>
-}) {
+}>) {
   const [values, setValues] = useState<ProductFields>(() => product ? productFields(product) : { name: '', description: '', price: '', quantity: '', sku: '' })
   const [error, setError] = useState('')
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -29,7 +29,7 @@ export function ProductEditor({ product, saving, onClose, onSave }: {
     onClose()
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const errors = validateProduct(values)
     if (errors.length) { setError(errors.join(' ')); return }

@@ -1,30 +1,30 @@
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import type { Role } from "../auth/session";
 import { Button } from "../components/atoms/Button";
 import { Notice } from "../components/atoms/Notice";
 import { PageHeading } from "../components/molecules/PageHeading";
-import type { NewUser, User } from "../features/users/types";
+import { formString, type NewUser, type User } from "../features/users/types";
 import { useUsers } from "../features/users/useUsers";
 
 export function UsersPage({
   email,
   onRoleChange,
-}: {
+}: Readonly<{
   email: string;
   onRoleChange: () => void;
-}) {
+}>) {
   const team = useUsers();
   const [message, setMessage] = useState("");
 
-  async function create(event: FormEvent<HTMLFormElement>) {
+  async function create(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
     const input: NewUser = {
-      name: String(data.get("name") || ""),
-      email: String(data.get("email") || "").trim(),
-      password: String(data.get("password") || ""),
-      role: String(data.get("role") || "collaborator") as Role,
+      name: formString(data, "name"),
+      email: formString(data, "email").trim(),
+      password: formString(data, "password"),
+      role: (formString(data, "role") || "collaborator") as Role,
     };
     team.setError("");
     try {
@@ -65,15 +65,15 @@ export function UsersPage({
         <h2>Crear usuario</h2>
         <div className="form-grid user-grid">
           <label>
-            Nombre
+            <span>Nombre</span>
             <input name="name" required maxLength={250} />
           </label>
           <label>
-            Email
+            <span>Email</span>
             <input name="email" type="email" required maxLength={250} />
           </label>
           <label>
-            Contraseña
+            <span>Contraseña</span>
             <input
               name="password"
               type="password"
@@ -88,7 +88,7 @@ export function UsersPage({
             </span>
           </label>
           <label>
-            Rol
+            <span>Rol</span>
             <select name="role" defaultValue="client">
               <option value="client">Cliente</option>
               <option value="collaborator">Colaborador</option>
@@ -106,15 +106,10 @@ export function UsersPage({
         <h2>
           Equipo <span className="count">{team.users.length}</span>
         </h2>
-        {team.loading ? (
-          <p className="muted" role="status">
-            Cargando usuarios…
-          </p>
-        ) : team.error && !team.users.length ? (
-          <p className="muted">No se pudo cargar el equipo.</p>
-        ) : !team.users.length ? (
-          <p className="muted">Aún no hay usuarios.</p>
-        ) : (
+        {team.loading && <output className="muted">Cargando usuarios…</output>}
+        {!team.loading && team.error && !team.users.length && <p className="muted">No se pudo cargar el equipo.</p>}
+        {!team.loading && !team.error && !team.users.length && <p className="muted">Aún no hay usuarios.</p>}
+        {!team.loading && !!team.users.length && (
           <div className="table-wrap">
             <table>
               <caption className="visually-hidden">Equipo</caption>

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { validateRegistration } from "../auth/credentials";
 import { Button } from "../components/atoms/Button";
 import { Notice } from "../components/atoms/Notice";
@@ -6,15 +6,15 @@ import { Notice } from "../components/atoms/Notice";
 export function RegisterPage({
   busy,
   onRegister,
-}: {
+}: Readonly<{
   busy: boolean;
   onRegister: (email: string, password: string) => Promise<boolean>;
-}) {
+}>) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const validationError = validateRegistration(email, password);
     if (validationError) {
@@ -42,7 +42,7 @@ export function RegisterPage({
         <h1 id="register-title">Crear cuenta</h1>
         <p className="muted">Regístrate para solicitar acceso a productos.</p>
         <label>
-          Email
+          <span>Email</span>
           <input
             type="email"
             autoComplete="email"
@@ -62,7 +62,7 @@ export function RegisterPage({
           />
         </label>
         <label>
-          Contraseña
+          <span>Contraseña</span>
           <input
             type="password"
             autoComplete="new-password"

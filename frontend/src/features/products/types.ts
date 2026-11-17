@@ -50,7 +50,10 @@ export function productBody(values: ProductFields) {
 export function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result).split(',')[1] || '')
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') { reject(new Error('No se pudo leer la imagen.')); return }
+      resolve(reader.result.split(',')[1] || '')
+    }
     reader.onerror = () => reject(new Error('No se pudo leer la imagen.'))
     reader.readAsDataURL(file)
   })

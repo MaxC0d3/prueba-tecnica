@@ -48,7 +48,7 @@ button:disabled { cursor: not-allowed; opacity: .52; }
 .empty { padding: 46px 20px; text-align: center; }
 .empty-icon { display: grid; width: 52px; height: 52px; margin: 0 auto 15px; place-items: center; border-radius: 16px; background: #e9ebfa; color: #101e8d; font-size: 28px; }
 .empty h2 { margin-bottom: 5px; }
-.banner { margin: 0 0 15px; padding: 12px 15px; border-radius: 9px; }
+.banner { display: block; margin: 0 0 15px; padding: 12px 15px; border-radius: 9px; }
 .error { color: #a23c32; font-size: 13px; }
 .banner.error { border: 1px solid #f2d4d0; background: #fff7f6; }
 .success { color: #101e8d; font-size: 13px; }
