@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-11-17
+goal: Entregar una API segura para administrar productos y autenticar usuarios
+  con roles admin y collaborator.
