@@ -30,7 +30,7 @@ export const SiteFooter = <footer className="site-footer">
       <div className="site-footer-newsletter">
         <h2>Suscríbete</h2>
         <label htmlFor="site-newsletter">Recibe ofertas, beneficios y noticias (suscripción no disponible)</label>
-        <div><input id="site-newsletter" type="email" disabled /><button type="button" disabled>Suscribirme</button></div>
+        <div><input id="site-newsletter" placeholder="Email" type="email" disabled /><button type="button" disabled>Suscribirme</button></div>
       </div>
     </div>
     <nav className="site-footer-links" aria-label="Información de Cemaco">
