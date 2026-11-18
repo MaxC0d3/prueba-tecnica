@@ -1,11 +1,14 @@
 import type { RequestHandler } from "express";
 import type { Pool } from "pg";
-import { isHealthy } from "./health.service.js";
+import { checkHealth } from "./health.service.js";
 
 export function healthHandler(pool: Pool): RequestHandler {
-  return async (_req, res) => {
-    if (!(await isHealthy(pool)))
-      return res.status(503).json({ status: "unavailable", requestId: res.locals.requestId });
-    res.status(200).json({ status: "ok" });
+  return async (_req, res, next) => {
+    try {
+      await checkHealth(pool);
+    } catch (error) {
+      return next(error);
+    }
+    return res.status(200).json({ status: "ok" });
   };
 }

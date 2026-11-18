@@ -15,7 +15,7 @@ exports.config = {
   agent_enabled: Boolean(process.env.NEW_RELIC_LICENSE_KEY),
 
   logging: {
-    level: "info",
+    level: "warn",
     filepath: "stderr",
   },
 

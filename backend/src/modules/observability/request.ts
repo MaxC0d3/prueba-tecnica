@@ -9,6 +9,7 @@ export const observeRequest: RequestHandler = (req, res, next) => {
   const requestId = randomUUID();
   const started = performance.now();
   const trace = newrelic.getTraceMetadata();
+  const userAgent = (req.get("user-agent") ?? "unknown").slice(0, 256);
   res.locals.requestId = requestId;
   res.setHeader("x-request-id", requestId);
 
@@ -17,7 +18,7 @@ export const observeRequest: RequestHandler = (req, res, next) => {
     serviceName: config.SERVICE_NAME,
     serviceEnvironment: config.NODE_ENV,
     clientIp: req.ip ?? "unknown",
-    userAgent: req.get("user-agent") ?? "unknown",
+    userAgent,
   });
 
   res.on("finish", () => {
@@ -34,13 +35,13 @@ export const observeRequest: RequestHandler = (req, res, next) => {
     const fields = {
       requestId,
       ip: req.ip ?? "unknown",
-      userAgent: req.get("user-agent") ?? "unknown",
+      userAgent,
       method: req.method,
       path,
       statusCode: res.statusCode,
       durationMs: Math.round(performance.now() - started),
-      traceId: trace.traceId || undefined,
-      spanId: trace.spanId || undefined,
+      "trace.id": trace.traceId || undefined,
+      "span.id": trace.spanId || undefined,
       ...(user ? { userId: String(user.id), userRole: user.role } : {}),
     };
     log(res.statusCode >= 500 ? "error" : "info", "request_completed", fields);

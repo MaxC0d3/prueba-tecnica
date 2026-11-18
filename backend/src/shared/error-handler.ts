@@ -1,9 +1,13 @@
 import type { ErrorRequestHandler } from "express";
 import { ApiError } from "./api-error.js";
-import newrelic from "newrelic";
+import { reportError } from "../modules/observability/report-error.js";
 
-export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+export const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
   const requestId = res.locals.requestId as string;
+  if (req.path === "/readyz" || req.path === "/healthz") {
+    reportError(error);
+    return res.status(503).json({ status: "unavailable", requestId });
+  }
   if (error instanceof ApiError)
     return res.status(error.status).json({ error: error.message, requestId });
   if (error instanceof SyntaxError && "body" in error)
@@ -18,7 +22,6 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   }
   if (error instanceof URIError)
     return res.status(400).json({ error: "parámetro inválido", requestId });
-  const failure = error instanceof Error ? error : new Error(String(error));
-  newrelic.noticeError(failure);
+  reportError(error);
   return res.status(500).json({ error: "error interno", requestId });
 };

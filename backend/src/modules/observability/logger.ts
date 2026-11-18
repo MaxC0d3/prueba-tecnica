@@ -12,8 +12,8 @@ export function log(level: Level, message: string, fields: Fields = {}) {
     message,
     serviceName: config.SERVICE_NAME,
     serviceEnvironment: config.NODE_ENV,
-    traceId: traceId || undefined,
-    spanId: spanId || undefined,
+    "trace.id": (fields["trace.id"] ?? traceId) || undefined,
+    "span.id": (fields["span.id"] ?? spanId) || undefined,
     ...fields,
   };
   const output = config.OBSERVABILITY_LOGGING_FORMAT === "json"

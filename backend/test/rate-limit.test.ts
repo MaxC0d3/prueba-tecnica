@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import test from "node:test";
 import type { Pool } from "pg";
+import newrelic from "newrelic";
 import { createApp } from "../src/app.js";
 
 const pool = { query: async () => ({ rows: [] }) } as unknown as Pool;
@@ -48,14 +49,53 @@ test("request IDs are server generated and present in error responses", async ()
   });
 });
 
-test("health failure carries a request ID", async () => {
-  const unavailable = { query: async () => { throw new Error("database unavailable"); } } as unknown as Pool;
+test("health failure reports the original database exception once", async (t) => {
+  const failure = new Error("database unavailable", { cause: new Error("connection refused") });
+  const report = t.mock.method(newrelic, "noticeError");
+  const unavailable = { query: async () => { throw failure; } } as unknown as Pool;
   await withApp(async (base) => {
     const response = await fetch(`${base}/healthz`);
     assert.equal(response.status, 503);
     const body = await response.json();
     assert.equal(body.requestId, response.headers.get("x-request-id"));
   }, unavailable);
+  assert.equal(report.mock.callCount(), 1);
+  assert.equal(report.mock.calls[0]?.arguments[0], failure);
+  assert.equal(failure.cause?.toString(), "Error: connection refused");
+});
+
+test("liveness stays healthy without querying PostgreSQL; readiness reports connection failures", async (t) => {
+  const failure = Object.assign(
+    new AggregateError(
+      [Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" })],
+      "",
+    ),
+    { code: "ECONNREFUSED" },
+  );
+  let queryCount = 0;
+  const unavailable = {
+    query: async () => {
+      queryCount++;
+      throw failure;
+    },
+  } as unknown as Pool;
+  const report = t.mock.method(newrelic, "noticeError");
+
+  await withApp(async (base) => {
+    assert.equal((await fetch(`${base}/livez`)).status, 200);
+    assert.equal(queryCount, 0);
+
+    for (const path of ["/readyz", "/healthz"]) {
+      const response = await fetch(`${base}${path}`);
+      assert.equal(response.status, 503);
+      assert.equal((await response.json()).status, "unavailable");
+    }
+  }, unavailable);
+
+  assert.equal(queryCount, 2);
+  assert.equal(report.mock.callCount(), 2);
+  assert.ok(report.mock.calls.every((call) => call.arguments[0] === failure));
+  assert.match(failure.message, /ECONNREFUSED/);
 });
 
 test("registration limit blocks the sixth request from one IP", async () => {

@@ -34,6 +34,21 @@ export const openApi = {
     { name: "Usuarios" },
   ],
   paths: {
+    "/livez": {
+      get: {
+        tags: ["Salud"], summary: "Liveness del proceso",
+        responses: { "200": { description: "Proceso HTTP activo", ...json("HealthOk") } },
+      },
+    },
+    "/readyz": {
+      get: {
+        tags: ["Salud"], summary: "Disponibilidad de PostgreSQL",
+        responses: {
+          "200": { description: "Base de datos disponible", ...json("HealthOk") },
+          "503": { description: "Base de datos no disponible", ...json("HealthUnavailable") },
+        },
+      },
+    },
     "/healthz": {
       get: {
         tags: ["Salud"], summary: "Estado de la base de datos",

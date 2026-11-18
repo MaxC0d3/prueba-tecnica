@@ -4,6 +4,9 @@
   "private": true,
   "packageManager": "pnpm@10.10.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.16.0 <23"
+  },
   "scripts": {
     "dev": "node -r dotenv/config -r newrelic --import newrelic/esm-loader.mjs --import tsx --watch src/server.ts",
     "build": "tsc",

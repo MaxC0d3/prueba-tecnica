@@ -8,7 +8,7 @@ Las rutas se agrupan por módulo en `src/modules/`; cada módulo separa `*.route
 
 ## Requisitos y arranque local
 
-Requiere Node.js, pnpm y Docker Compose.
+Requiere Node.js 22 LTS (`.nvmrc`, mínimo 22.16 por New Relic), pnpm y Docker Compose.
 
 ```sh
 pnpm install
@@ -34,7 +34,7 @@ Después inicia la API:
 pnpm dev
 ```
 
-`GET /healthz` responde `200` cuando PostgreSQL está disponible. `pnpm build`, `pnpm lint` y `pnpm test` ejecutan compilación, lint y pruebas. Husky ejecuta `pnpm lint` antes de cada commit.
+`GET /livez` comprueba que el proceso HTTP está activo sin depender de PostgreSQL. `GET /readyz` comprueba la conexión a PostgreSQL y responde `503` cuando no está disponible; `/healthz` conserva ese mismo comportamiento por compatibilidad. El tiempo máximo de conexión del pool se configura con `DATABASE_CONNECTION_TIMEOUT_MS` (5 segundos por defecto). `pnpm build`, `pnpm lint` y `pnpm test` ejecutan compilación, lint y pruebas. Husky ejecuta `pnpm lint` antes de cada commit.
 
 ## Observabilidad
 
@@ -43,6 +43,30 @@ El agente de New Relic se precarga en `pnpm dev` y `pnpm start` antes de Express
 `SLOW_QUERY_THRESHOLD=100ms` habilita las muestras de consultas SQL lentas de New Relic a partir de 100 ms. El umbral acepta un número positivo de milisegundos con sufijo `ms`; el SQL se registra ofuscado según la configuración predeterminada del agente.
 
 Cada respuesta incluye `x-request-id` con un UUID generado por el servidor. Los errores incluyen el mismo valor en `requestId`, por ejemplo `{ "error": "recurso no encontrado", "requestId": "..." }`. Los logs por solicitud registran método, ruta de Express sin parámetros concretos ni query, código HTTP, duración, IP, user-agent y, tras autenticar, ID y rol del usuario. El ID de traza y span se añaden cuando New Relic los proporciona. El agente recibe `requestId`, servicio, entorno, IP, user-agent e identidad autenticada como atributos de la transacción. No se registran cuerpos, tokens, correos ni parámetros de consulta. `req.ip` usa la conexión directa; si la API queda detrás de un proxy, configura `trust proxy` solo para los proxies de confianza.
+
+Los AggregateError de conexiones fallidas conservan la excepción original y sus errores anidados. Si el error compuesto no tiene mensaje, el reporte a New Relic añade un resumen acotado de códigos de error de red (por ejemplo `ECONNREFUSED` o `ETIMEDOUT`), sin copiar mensajes arbitrarios, credenciales o datos de la solicitud.
+
+### Consultas y alertas de New Relic
+
+Estas consultas NRQL permiten detectar fallos de readiness, errores de conexión y degradación de la API. Ajusta `appName` al nombre configurado en `SERVICE_NAME`:
+
+```sql
+FROM Transaction SELECT count(*) WHERE appName = 'cemaco-products-api' AND request.uri IN ('/readyz', '/healthz') AND httpResponseCode = 503 TIMESERIES 1 minute
+```
+
+```sql
+FROM TransactionError SELECT count(*) WHERE appName = 'cemaco-products-api' AND (error.message LIKE '%ECONNREFUSED%' OR error.message LIKE '%ETIMEDOUT%' OR error.message LIKE '%ECONNRESET%') TIMESERIES 1 minute
+```
+
+```sql
+FROM Transaction SELECT count(*) WHERE appName = 'cemaco-products-api' AND httpResponseCode >= 500 AND request.uri NOT IN ('/readyz', '/healthz') TIMESERIES 1 minute
+```
+
+```sql
+FROM Transaction SELECT percentile(duration, 95) WHERE appName = 'cemaco-products-api' AND request.uri LIKE '/api/%' TIMESERIES 5 minutes
+```
+
+Recomendación de alertas: crear condiciones NRQL que avisen cuando readiness devuelve uno o más `503` durante varios minutos, cuando aparecen errores de conexión PostgreSQL (`ECONNREFUSED`, `ETIMEDOUT` o `ECONNRESET`), y cuando las rutas `/api/` superan el umbral acordado de errores HTTP 5xx o latencia p95. Usa una ventana de evaluación y duración que evite alertar por fallos aislados. La liveness puede usarse en la orquestación para reiniciar un proceso que no responde; readiness debe retirar temporalmente del tráfico una instancia sin base de datos.
 
 ## API
 
