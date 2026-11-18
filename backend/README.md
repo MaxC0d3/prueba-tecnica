@@ -46,6 +46,8 @@ Cada respuesta incluye `x-request-id` con un UUID generado por el servidor. Los 
 
 ## API
 
+El contrato OpenAPI está disponible en `GET /openapi.json` y la interfaz Swagger UI en `/api/docs`. Swagger UI carga ese mismo contrato y permite autorizar solicitudes con el JWT obtenido en login o registro.
+
 Todos los endpoints bajo `/api` requieren `Authorization: Bearer <JWT>`, excepto `POST /api/auth/login` y `POST /api/auth/register`. El token dura una hora; el rol firmado se compara con PostgreSQL en cada solicitud. El administrador puede leer, crear, actualizar y eliminar productos; el colaborador puede leer, crear y actualizar.
 
 Las cinco rutas autenticadas de escritura requieren `Idempotency-Key: <UUID>`. Genera una clave nueva por operación lógica y reutilízala en sus reintentos. Durante 24 horas, la misma clave del mismo usuario y la misma petición devuelve el estado y cuerpo originales sin repetir la escritura; reutilizarla con otro método, ruta o cuerpo devuelve `409`. La escritura y su recibo se confirman en una sola transacción. Los recibos vencidos de claves reutilizadas se eliminan automáticamente; programa `DELETE FROM idempotency_receipts WHERE expires_at < NOW()` periódicamente para depurar el resto.
@@ -55,12 +57,14 @@ La API limita cada IP a 20 solicitudes cada 5 segundos y cada email normalizado 
 | Método | Ruta | Permiso | Resultado |
 |---|---|---|---|
 | POST | `/api/auth/login` | Público | JWT de acceso |
+| POST | `/api/auth/register` | Público | Cliente y JWT de acceso (201) |
 | GET | `/api/products?quantity=12&limit=20&cursor=...` | Admin, collaborator | Página de productos |
 | GET | `/api/products/:id` | Admin, collaborator | Producto |
 | POST | `/api/products` | Admin, collaborator | Producto creado (201) |
 | PATCH | `/api/products/:id` | Admin, collaborator | Producto actualizado |
 | DELETE | `/api/products/:id` | Admin | Sin cuerpo (204) |
 | POST | `/api/users` | Admin | Usuario creado (201) |
+| GET | `/api/users` | Admin | Lista de usuarios |
 | PATCH | `/api/users/:id/role` | Admin | Rol actualizado |
 
 El listado se ordena por `created_at, id`; `quantity` filtra por igualdad. El límite predeterminado es 20 y el máximo 100. La respuesta contiene `items` y `nextCursor`, que será `null` en la última página. Reutiliza el cursor con el mismo filtro.

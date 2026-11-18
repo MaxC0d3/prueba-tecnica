@@ -1,5 +1,7 @@
 import express, { type RequestHandler } from "express";
 import type { Pool } from "pg";
+import swaggerUi from "swagger-ui-express";
+import { openApi } from "./openapi.js";
 import { authRoutes } from "./modules/auth/auth.routes.js";
 import { healthRoutes } from "./modules/health/health.routes.js";
 import { productsRoutes } from "./modules/products/products.routes.js";
@@ -18,6 +20,8 @@ export function createApp(pool: Pool) {
   app.disable("x-powered-by");
   app.use(observeRequest);
   app.use(globalRateLimit());
+  app.get("/openapi.json", (_req, res) => res.json(openApi));
+  app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(null, { swaggerUrl: "/openapi.json" }));
   app.use(healthRoutes(pool));
   app.use(
     "/api/auth",
