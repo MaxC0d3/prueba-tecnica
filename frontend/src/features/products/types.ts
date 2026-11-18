@@ -17,6 +17,30 @@ export type ProductFields = {
   image?: string;
 };
 
+function detectImageMime(image: string) {
+  const header = atob(image.slice(0, 24));
+  const bytes = Uint8Array.from(header, (character) => character.charCodeAt(0));
+  const matches = (...signature: number[]) =>
+    signature.every((byte, index) => bytes[index] === byte);
+
+  if (matches(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return "image/png";
+  if (matches(0xff, 0xd8, 0xff)) return "image/jpeg";
+  if (header.startsWith("GIF87a") || header.startsWith("GIF89a")) return "image/gif";
+  if (header.startsWith("RIFF") && header.slice(8, 12) === "WEBP") return "image/webp";
+  if (header.slice(4, 8) === "ftyp" && ["avif", "avis"].includes(header.slice(8, 12))) {
+    return "image/avif";
+  }
+  return "image/png";
+}
+
+export function productImageDataUrl(image: string) {
+  try {
+    return `data:${detectImageMime(image)};base64,${image}`;
+  } catch {
+    return `data:image/png;base64,${image}`;
+  }
+}
+
 export function emptyProduct(): ProductFields {
   return { name: "", description: "", price: "", quantity: "", sku: "" };
 }

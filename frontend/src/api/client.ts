@@ -1,4 +1,4 @@
-import { expireSession, readToken } from "../auth/session";
+import { expireSession } from "../auth/session";
 import { fetchWithRetry } from "./retry";
 
 export const API_URL = import.meta.env.VITE_API_URL || "/api";
@@ -15,10 +15,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   ) {
     headers.set("Idempotency-Key", crypto.randomUUID());
   }
-  const token = readToken();
-  if (token) headers.set("Authorization", `Bearer ${token}`);
   const response = await fetchWithRetry(`${API_URL}${path}`, {
     ...init,
+    credentials: "include",
     headers,
   });
   if (response.status === 401) expireSession();

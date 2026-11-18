@@ -17,6 +17,7 @@ const idempotencyKey = {
   schema: { type: "string", format: "uuid" },
 };
 const bearer = [{ bearerAuth: [] }];
+const sessionAuth = [{ sessionCookie: [] }, { bearerAuth: [] }];
 const authErrors = { "401": response("Unauthorized"), "403": response("Forbidden"), "429": response("RateLimited"), "500": response("ServerError") };
 const writeErrors = { "400": response("BadRequest"), "409": response("Conflict"), "413": response("TooLarge"), ...authErrors };
 
@@ -62,10 +63,10 @@ export const openApi = {
     "/api/auth/login": {
       post: {
         tags: ["Autenticación"], summary: "Iniciar sesión",
-        description: "Límite adicional de 5 intentos por minuto por email normalizado; con email inválido, por IP.",
+        description: "Crea una sesión en una cookie HttpOnly. Límite adicional de 5 intentos por minuto por email normalizado; con email inválido, por IP.",
         requestBody: { required: true, ...json("LoginRequest") },
         responses: {
-          "200": { description: "JWT de acceso", ...json("Session") },
+          "200": { description: "Sesión iniciada", ...json("Session") },
           "400": response("BadRequest"), "401": response("Unauthorized"),
           "413": response("TooLarge"), "429": response("RateLimited"), "500": response("ServerError"),
         },
@@ -74,20 +75,36 @@ export const openApi = {
     "/api/auth/register": {
       post: {
         tags: ["Autenticación"], summary: "Registrar cliente",
-        description: "Crea un usuario con rol client. Límite adicional de 5 solicitudes por hora por IP.",
+        description: "Crea un usuario con rol client y establece una cookie HttpOnly. Límite adicional de 5 solicitudes por hora por IP.",
         requestBody: { required: true, ...json("RegisterRequest") },
         responses: {
-          "201": { description: "Cliente creado y JWT de acceso", ...json("Session") },
+          "201": { description: "Cliente creado e inició sesión", ...json("Session") },
           "400": response("BadRequest"), "409": response("Conflict"),
           "413": response("TooLarge"), "429": response("RateLimited"), "500": response("ServerError"),
         },
+      },
+    },
+    "/api/auth/session": {
+      get: {
+        tags: ["Autenticación"], summary: "Consultar sesión actual",
+        security: sessionAuth,
+        responses: {
+          "200": { description: "Usuario autenticado", ...json("Session") },
+          ...authErrors,
+        },
+      },
+    },
+    "/api/auth/logout": {
+      post: {
+        tags: ["Autenticación"], summary: "Cerrar sesión",
+        responses: { "204": { description: "Sesión cerrada" } },
       },
     },
     "/api/products": {
       get: {
         tags: ["Productos"], summary: "Listar productos",
         description: "Requiere rol admin o collaborator. Orden por created_at e id. Reutiliza nextCursor con el mismo filtro quantity.",
-        security: bearer,
+        security: sessionAuth,
         parameters: [
           { name: "quantity", in: "query", schema: { type: "integer", minimum: 0, maximum: 2147483647 }, description: "Filtra por cantidad exacta" },
           { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100, default: 20 } },
@@ -100,7 +117,7 @@ export const openApi = {
       },
       post: {
         tags: ["Productos"], summary: "Crear producto",
-        description: "Requiere rol admin o collaborator.", security: bearer,
+        description: "Requiere rol admin o collaborator.", security: sessionAuth,
         parameters: [idempotencyKey],
         requestBody: { required: true, ...json("ProductInput") },
         responses: {
@@ -111,7 +128,7 @@ export const openApi = {
     "/api/products/{id}": {
       get: {
         tags: ["Productos"], summary: "Obtener producto",
-        description: "Requiere rol admin o collaborator.", security: bearer,
+        description: "Requiere rol admin o collaborator.", security: sessionAuth,
         parameters: [id],
         responses: {
           "200": { description: "Producto", ...json("Product") },
@@ -120,7 +137,7 @@ export const openApi = {
       },
       patch: {
         tags: ["Productos"], summary: "Actualizar producto",
-        description: "Requiere rol admin o collaborator. Envía al menos un campo.", security: bearer,
+        description: "Requiere rol admin o collaborator. Envía al menos un campo.", security: sessionAuth,
         parameters: [id, idempotencyKey],
         requestBody: { required: true, ...json("ProductUpdate") },
         responses: {
@@ -130,7 +147,7 @@ export const openApi = {
       },
       delete: {
         tags: ["Productos"], summary: "Eliminar producto",
-        description: "Requiere rol admin.", security: bearer,
+        description: "Requiere rol admin.", security: sessionAuth,
         parameters: [id, idempotencyKey],
         responses: {
           "204": { description: "Producto eliminado; sin cuerpo" },
@@ -141,7 +158,7 @@ export const openApi = {
     "/api/users": {
       get: {
         tags: ["Usuarios"], summary: "Listar usuarios",
-        description: "Requiere rol admin. Orden por created_at e id.", security: bearer,
+        description: "Requiere rol admin. Orden por created_at e id.", security: sessionAuth,
         responses: {
           "200": { description: "Usuarios públicos", content: { "application/json": { schema: { type: "array", items: schema("PublicUser") } } } },
           ...authErrors,
@@ -149,7 +166,7 @@ export const openApi = {
       },
       post: {
         tags: ["Usuarios"], summary: "Crear usuario",
-        description: "Requiere rol admin.", security: bearer,
+        description: "Requiere rol admin.", security: sessionAuth,
         parameters: [idempotencyKey],
         requestBody: { required: true, ...json("CreateUserRequest") },
         responses: {
@@ -160,7 +177,7 @@ export const openApi = {
     "/api/users/{id}/role": {
       patch: {
         tags: ["Usuarios"], summary: "Cambiar rol de usuario",
-        description: "Requiere rol admin. No permite degradar al último administrador.", security: bearer,
+        description: "Requiere rol admin. No permite degradar al último administrador.", security: sessionAuth,
         parameters: [id, idempotencyKey],
         requestBody: { required: true, ...json("RoleUpdateRequest") },
         responses: {
@@ -173,6 +190,7 @@ export const openApi = {
   components: {
     securitySchemes: {
       bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
+      sessionCookie: { type: "apiKey", in: "cookie", name: "cemaco_session" },
     },
     responses: {
       BadRequest: { description: "Entrada, parámetro, cursor o JSON inválido", ...json("ApiError") },
@@ -206,8 +224,8 @@ export const openApi = {
         properties: { email: schema("Email"), password: { type: "string", minLength: 12, maxLength: 256, format: "password", description: "Debe incluir minúscula, mayúscula, número y símbolo" } },
       },
       Session: {
-        type: "object", required: ["accessToken", "role"],
-        properties: { accessToken: { type: "string", description: "JWT de acceso" }, role: schema("Role") },
+        type: "object", required: ["email", "role"],
+        properties: { email: schema("Email"), role: schema("Role") },
       },
       ProductInput: {
         type: "object", additionalProperties: false,

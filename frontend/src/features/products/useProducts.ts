@@ -34,9 +34,10 @@ export function useProducts() {
     setError("");
     try {
       const result = await fetchProducts(cursor, quantity, controller.signal);
-      if (activeRequest.current !== controller) return;
+      if (activeRequest.current !== controller) return false;
       setProducts(result.items);
       setNextCursor(result.nextCursor);
+      return true;
     } catch (cause) {
       if (activeRequest.current === controller)
         setError(
@@ -44,6 +45,7 @@ export function useProducts() {
             ? cause.message
             : "No se pudieron cargar los productos.",
         );
+      return false;
     } finally {
       if (activeRequest.current === controller) setLoading(false);
     }
@@ -93,15 +95,18 @@ export function useProducts() {
 
   function nextPage() {
     if (!nextCursor) return;
-    setCursors((current) => [...current, nextCursor]);
-    void load(nextCursor, appliedQuantity);
+    const cursor = nextCursor;
+    void load(cursor, appliedQuantity).then((loaded) => {
+      if (loaded) setCursors((current) => [...current, cursor]);
+    });
   }
 
   function previousPage() {
     if (!cursors.length) return;
     const previous = cursors.at(-2);
-    setCursors((current) => current.slice(0, -1));
-    void load(previous, appliedQuantity);
+    void load(previous, appliedQuantity).then((loaded) => {
+      if (loaded) setCursors((current) => current.slice(0, -1));
+    });
   }
 
   async function save(productId: string | undefined, values: ProductFields) {

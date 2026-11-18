@@ -18,6 +18,13 @@ export function RouteView({
   session,
   page,
 }: Readonly<{ session: Session; page: Page }>) {
+  if (!session.ready)
+    return (
+      <main id="main-content" tabIndex={-1} className="login-page">
+        <output>Restaurando sesión…</output>
+      </main>
+    );
+
   if (!session.role) {
     if (page === "register")
       return <RegisterPage busy={session.busy} onRegister={session.register} />;

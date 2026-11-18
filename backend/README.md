@@ -70,9 +70,9 @@ Recomendación de alertas: crear condiciones NRQL que avisen cuando readiness de
 
 ## API
 
-El contrato OpenAPI está disponible en `GET /openapi.json` y la interfaz Swagger UI en `/api/docs`. Swagger UI carga ese mismo contrato y permite autorizar solicitudes con el JWT obtenido en login o registro.
+El contrato OpenAPI está disponible en `GET /openapi.json` y la interfaz Swagger UI en `/api/docs`. Swagger UI carga ese mismo contrato y permite autorizar solicitudes con la cookie de sesión obtenida en login o registro.
 
-Todos los endpoints bajo `/api` requieren `Authorization: Bearer <JWT>`, excepto `POST /api/auth/login` y `POST /api/auth/register`. El token dura una hora; el rol firmado se compara con PostgreSQL en cada solicitud. El administrador puede leer, crear, actualizar y eliminar productos; el colaborador puede leer, crear y actualizar.
+Los endpoints protegidos aceptan la cookie `cemaco_session` (HttpOnly, SameSite=Strict; Secure en producción) o un JWT Bearer. Login y registro establecen la cookie y responden solo con email y rol; `GET /api/auth/session` restaura la sesión y `POST /api/auth/logout` la elimina. La sesión dura una hora y el rol firmado se compara con PostgreSQL en cada solicitud. El administrador puede leer, crear, actualizar y eliminar productos; el colaborador puede leer, crear y actualizar.
 
 Las cinco rutas autenticadas de escritura requieren `Idempotency-Key: <UUID>`. Genera una clave nueva por operación lógica y reutilízala en sus reintentos. Durante 24 horas, la misma clave del mismo usuario y la misma petición devuelve el estado y cuerpo originales sin repetir la escritura; reutilizarla con otro método, ruta o cuerpo devuelve `409`. La escritura y su recibo se confirman en una sola transacción. Los recibos vencidos de claves reutilizadas se eliminan automáticamente; programa `DELETE FROM idempotency_receipts WHERE expires_at < NOW()` periódicamente para depurar el resto.
 
@@ -80,8 +80,8 @@ La API limita cada IP a 20 solicitudes cada 5 segundos y cada email normalizado 
 
 | Método | Ruta | Permiso | Resultado |
 |---|---|---|---|
-| POST | `/api/auth/login` | Público | JWT de acceso |
-| POST | `/api/auth/register` | Público | Cliente y JWT de acceso (201) |
+| POST | `/api/auth/login` | Público | Cookie de sesión, email y rol |
+| POST | `/api/auth/register` | Público | Cliente, cookie de sesión, email y rol (201) |
 | GET | `/api/products?quantity=12&limit=20&cursor=...` | Admin, collaborator | Página de productos |
 | GET | `/api/products/:id` | Admin, collaborator | Producto |
 | POST | `/api/products` | Admin, collaborator | Producto creado (201) |
@@ -95,7 +95,7 @@ El listado se ordena por `created_at, id`; `quantity` filtra por igualdad. El l�
 
 Los productos requieren `name` (1–250 caracteres), `description`, `price` (número no negativo), `quantity` (entero no negativo) y `sku` (entero). `image` es opcional y se envía como base64. En actualizaciones parciales se envía al menos un campo.
 
-El login recibe `{ "email": "admin@example.com", "password": "..." }` y responde `{ "accessToken": "..." }`. Para crear un usuario envía `{ "name": "Colaborador", "email": "colaborador@example.com", "password": "una-contraseña-larga", "role": "collaborator" }`. La contraseña debe tener de 12 a 256 caracteres. Para cambiar el rol envía `{ "role": "admin" }` o `{ "role": "collaborator" }` a `/api/users/:id/role`; el sistema no permite degradar al último administrador.
+El login recibe `{ "email": "admin@example.com", "password": "..." }`, establece la cookie HttpOnly `cemaco_session` y responde `{ "email": "admin@example.com", "role": "admin" }`. Para crear un usuario envía `{ "name": "Colaborador", "email": "colaborador@example.com", "password": "una-contraseña-larga", "role": "collaborator" }`. La contraseña debe tener de 12 a 256 caracteres. Para cambiar el rol envía `{ "role": "admin" }` o `{ "role": "collaborator" }` a `/api/users/:id/role`; el sistema no permite degradar al último administrador.
 
 Los errores usan `{ "error": "...", "requestId": "..." }`: `400` para entradas inválidas, `401` para autenticación fallida, `403` para permisos insuficientes, `404` para recursos inexistentes, `409` para conflictos como email duplicado o último administrador y `429` para límites de solicitudes.
 

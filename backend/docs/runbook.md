@@ -51,17 +51,21 @@ HTTP `200` con `{"status":"ok"}` indica que la API puede consultar PostgreSQL. H
 
 ## Login y roles
 
-Obtén un token con el administrador inicial:
+Inicia sesión y guarda la cookie HttpOnly en un archivo local:
 
 ```sh
-TOKEN=$(curl -fsS http://localhost:3000/api/auth/login \
+curl -fsS -c /tmp/cemaco-cookies.txt http://localhost:3000/api/auth/login \
   -H 'content-type: application/json' \
-  -d '{"email":"admin@example.com","password":"elige-una-contraseña-larga"}' \
-  | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>process.stdout.write(JSON.parse(s).accessToken))")
+  -d '{"email":"admin@example.com","password":"elige-una-contraseña-larga"}'
 ```
 
-Envía el token como `Authorization: Bearer $TOKEN` en las rutas protegidas. Los tokens duran una hora. El backend consulta la cuenta y el rol actual en PostgreSQL en cada solicitud.
+Usa la cookie en las rutas protegidas:
 
+```sh
+curl -b /tmp/cemaco-cookies.txt http://localhost:3000/api/products
+```
+
+Las sesiones duran una hora. El backend consulta la cuenta y el rol actual en PostgreSQL en cada solicitud.
 Se permiten 20 solicitudes cada 5 segundos por IP en toda la API y 5 intentos de login por minuto por email normalizado. HTTP `429` incluye `Retry-After`; espera ese tiempo antes de reintentar. Los contadores están en memoria por proceso y, al ejecutar varias réplicas, requieren un almacén compartido para aplicar un límite conjunto.
 
 | Operación | Admin | Collaborator |
@@ -78,8 +82,8 @@ Para crear un colaborador, `POST /api/users` recibe `name`, `email`, `password` 
 Lista productos (cursor y filtro por cantidad son opcionales):
 
 ```sh
-curl -fsS 'http://localhost:3000/api/products?quantity=12&limit=20' \
-  -H "Authorization: Bearer $TOKEN"
+curl -fsS -b /tmp/cemaco-cookies.txt \
+  'http://localhost:3000/api/products?quantity=12&limit=20'
 ```
 
 Continúa la paginación pasando el valor `nextCursor` de la respuesta como `cursor`, junto con el mismo filtro `quantity`. `limit` acepta de 1 a 100; el valor predeterminado es 20. La respuesta contiene `items` y `nextCursor`, que es `null` al llegar al final.
@@ -117,7 +121,7 @@ No apuntes `TEST_DATABASE_URL` a una base con datos que quieras conservar. Husky
 | `healthz` responde `503` | Ejecuta `docker compose ps`; revisa que el contenedor esté saludable y que `DATABASE_URL` coincida con las credenciales y el puerto del Compose local. |
 | La API no inicia por configuración | Revisa que `.env` exista, que `JWT_SECRET` tenga al menos 32 caracteres y que `PORT` esté libre. |
 | Login responde `401` | Comprueba el email y la contraseña; si es el primer arranque, confirma que `pnpm db:seed-admin` terminó correctamente. La respuesta no distingue cuál credencial falló. |
-| Una ruta responde `401` | Inicia sesión de nuevo y envía el token vigente en el encabezado `Authorization`. |
+| Una ruta responde `401` | Inicia sesión de nuevo para renovar la cookie HttpOnly de sesión. |
 | Una ruta responde `403` | El rol actual de la cuenta no tiene permiso para esa operación; los colaboradores no pueden eliminar productos ni administrar usuarios o roles. |
 | Una ruta responde `400` | Revisa el JSON, UUID, tipos, rango de `quantity`, codificación base64 y cursor. Si cambiaste el filtro `quantity`, solicita una página nueva sin reutilizar el cursor anterior. |
 | Una ruta responde `409` al cambiar roles | No se puede degradar al único usuario administrador. Promueve primero otra cuenta con rol admin. |

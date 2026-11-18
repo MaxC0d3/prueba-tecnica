@@ -14,6 +14,16 @@ import { decodeCursor } from "../src/modules/products/product-cursor.js";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
+function sessionCookie(response: Response) {
+  const cookie = response.headers.get("set-cookie")?.split(";")[0];
+  assert.ok(cookie?.startsWith("cemaco_session="));
+  return cookie;
+}
+
+function sessionToken(cookie: string) {
+  return decodeURIComponent(cookie.slice("cemaco_session=".length));
+}
+
 test(
   "API auth, RBAC, role update, product CRUD and cursor pagination",
   { skip: !databaseUrl },
@@ -64,7 +74,8 @@ test(
         !headers.has("idempotency-key")
       )
         headers.set("idempotency-key", randomUUID());
-      if (token) headers.set("authorization", `Bearer ${token}`);
+      if (token?.startsWith("cemaco_session=")) headers.set("cookie", token);
+      else if (token) headers.set("authorization", `Bearer ${token}`);
       return fetch(`${base}${path}`, { ...init, headers });
     };
 
@@ -91,12 +102,20 @@ test(
         }),
       });
       assert.equal(adminLogin.status, 200);
+      const adminCookie = sessionCookie(adminLogin);
+      assert.match(adminLogin.headers.get("set-cookie") ?? "", /; HttpOnly/i);
       const adminSession = (await adminLogin.json()) as {
-        accessToken: string;
+        email: string;
         role: string;
       };
-      const adminToken = adminSession.accessToken;
+      const adminToken = sessionToken(adminCookie);
+      assert.equal(adminSession.email, admin.email);
       assert.equal(adminSession.role, "admin");
+      const restoredSession = await request("/api/auth/session", adminCookie);
+      assert.deepEqual(await restoredSession.json(), {
+        email: admin.email,
+        role: "admin",
+      });
       const adminClaims = jwt.verify(adminToken, config.JWT_SECRET);
       assert.ok(typeof adminClaims !== "string");
       assert.equal(adminClaims.role, "admin");
@@ -149,9 +168,7 @@ test(
           password: "long-test-password",
         }),
       });
-      const collaboratorToken = (
-        (await collaboratorLogin.json()) as { accessToken: string }
-      ).accessToken;
+      const collaboratorToken = sessionToken(sessionCookie(collaboratorLogin));
       assert.equal(
         (await request("/api/users", collaboratorToken)).status,
         403,
@@ -188,23 +205,22 @@ test(
         }),
       });
       assert.equal(registration.status, 201);
+      const clientCookie = sessionCookie(registration);
       const clientSession = (await registration.json()) as {
-        accessToken: string;
+        email: string;
         role: string;
       };
       assert.equal(clientSession.role, "client");
-      const clientClaims = jwt.verify(
-        clientSession.accessToken,
-        config.JWT_SECRET,
-      );
+      const clientToken = sessionToken(clientCookie);
+      const clientClaims = jwt.verify(clientToken, config.JWT_SECRET);
       assert.ok(typeof clientClaims !== "string");
       assert.equal(clientClaims.role, "client");
       assert.equal(
-        (await request("/api/products", clientSession.accessToken)).status,
+        (await request("/api/products", clientCookie)).status,
         403,
       );
       assert.equal(
-        (await request("/api/users", clientSession.accessToken)).status,
+        (await request("/api/users", clientCookie)).status,
         403,
       );
       assert.equal(
@@ -375,9 +391,7 @@ test(
           password: "long-test-password",
         }),
       });
-      const promotedToken = (
-        (await promotedLogin.json()) as { accessToken: string }
-      ).accessToken;
+      const promotedToken = sessionToken(sessionCookie(promotedLogin));
       assert.equal(
         (
           await request(`/api/products/${remainingProductId}`, promotedToken, {
@@ -437,8 +451,7 @@ test(
           password: "long-test-password",
         }),
       });
-      const token = ((await login.json()) as { accessToken: string })
-        .accessToken;
+      const cookie = sessionCookie(login);
       const request = (
         method: string,
         path: string,
@@ -448,7 +461,7 @@ test(
         fetch(`${base}${path}`, {
           method,
           headers: {
-            authorization: `Bearer ${token}`,
+            cookie,
             ...(key ? { "idempotency-key": key } : {}),
             ...(body ? { "content-type": "application/json" } : {}),
           },
