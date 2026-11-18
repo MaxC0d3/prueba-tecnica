@@ -28,9 +28,8 @@ export const observeRequest: RequestHandler = (req, res, next) => {
       : 0;
     const mount = req.originalUrl.split("?")[0]?.split("/")
       .slice(0, segments ? -segments : undefined).join("/") ?? "";
-    const path = typeof route === "string"
-      ? `${mount}${route === "/" ? "" : route}`
-      : "unmatched";
+    let path = "unmatched";
+    if (typeof route === "string") path = `${mount}${route === "/" ? "" : route}`;
     const user = res.locals.user;
     const fields = {
       requestId,
