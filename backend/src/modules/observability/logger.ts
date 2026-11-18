@@ -1,0 +1,27 @@
+import newrelic from "newrelic";
+import { config } from "../../config.js";
+
+type Level = "info" | "warn" | "error";
+type Fields = Record<string, string | number | boolean | undefined>;
+
+export function log(level: Level, message: string, fields: Fields = {}) {
+  const { traceId, spanId } = newrelic.getTraceMetadata();
+  const entry = {
+    timestamp: Date.now(),
+    level,
+    message,
+    serviceName: config.SERVICE_NAME,
+    serviceEnvironment: config.NODE_ENV,
+    traceId: traceId || undefined,
+    spanId: spanId || undefined,
+    ...fields,
+  };
+  const output = config.OBSERVABILITY_LOGGING_FORMAT === "json"
+    ? JSON.stringify(entry)
+    : Object.entries(entry)
+      .filter(([, value]) => value !== undefined)
+      .map(([key, value]) => `${key}=${JSON.stringify(value)}`)
+      .join(" ");
+  process.stdout.write(`${output}\n`);
+  newrelic.recordLogEvent(entry);
+}

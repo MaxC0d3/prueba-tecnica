@@ -6,8 +6,8 @@ import { createApp } from "../src/app.js";
 
 const pool = { query: async () => ({ rows: [] }) } as unknown as Pool;
 
-async function withApp(run: (base: string) => Promise<void>) {
-  const server = createServer(createApp(pool));
+async function withApp(run: (base: string) => Promise<void>, database = pool) {
+  const server = createServer(createApp(database));
   await new Promise<void>((resolve) => server.listen(0, resolve));
   const address = server.address();
   assert.ok(address && typeof address !== "string");
@@ -29,7 +29,33 @@ test("global limit blocks the 21st request in five seconds", async () => {
     const blocked = await fetch(`${base}/healthz`);
     assert.equal(blocked.status, 429);
     assert.ok(blocked.headers.has("retry-after"));
+    const body = await blocked.json();
+    assert.match(body.requestId, /^[0-9a-f-]{36}$/);
+    assert.equal(blocked.headers.get("x-request-id"), body.requestId);
   });
+});
+
+test("request IDs are server generated and present in error responses", async () => {
+  await withApp(async (base) => {
+    const response = await fetch(`${base}/missing?token=secret`, {
+      headers: { "x-request-id": "client-supplied" },
+    });
+    assert.equal(response.status, 404);
+    const body = await response.json();
+    assert.match(body.requestId, /^[0-9a-f-]{36}$/);
+    assert.notEqual(body.requestId, "client-supplied");
+    assert.equal(response.headers.get("x-request-id"), body.requestId);
+  });
+});
+
+test("health failure carries a request ID", async () => {
+  const unavailable = { query: async () => { throw new Error("database unavailable"); } } as unknown as Pool;
+  await withApp(async (base) => {
+    const response = await fetch(`${base}/healthz`);
+    assert.equal(response.status, 503);
+    const body = await response.json();
+    assert.equal(body.requestId, response.headers.get("x-request-id"));
+  }, unavailable);
 });
 
 test("registration limit blocks the sixth request from one IP", async () => {

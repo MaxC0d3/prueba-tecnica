@@ -5,6 +5,7 @@ import { config } from "../config.js";
 import { ApiError } from "../shared/api-error.js";
 import { findUserByEmail } from "../modules/users/users.repository.js";
 import { roleSchema } from "../modules/users/users.schema.js";
+import newrelic from "newrelic";
 
 export function authenticate(pool: Pool): RequestHandler {
   return async (req, res, next) => {
@@ -27,6 +28,7 @@ export function authenticate(pool: Pool): RequestHandler {
       if (user?.role !== role.data) throw new ApiError(401, "token inválido");
       res.locals.authRole = role.data;
       res.locals.user = user;
+      newrelic.addCustomAttributes({ userId: String(user.id), userRole: user.role });
       next();
     } catch (error) {
       next(

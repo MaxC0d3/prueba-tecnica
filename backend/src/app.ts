@@ -8,6 +8,7 @@ import { config } from "./config.js";
 import { errorHandler } from "./shared/error-handler.js";
 import { ApiError } from "./shared/api-error.js";
 import { globalRateLimit } from "./middleware/rate-limit.js";
+import { observeRequest } from "./modules/observability/request.js";
 
 const notFound: RequestHandler = (_req, _res, next) =>
   next(new ApiError(404, "recurso no encontrado"));
@@ -15,6 +16,7 @@ const notFound: RequestHandler = (_req, _res, next) =>
 export function createApp(pool: Pool) {
   const app = express();
   app.disable("x-powered-by");
+  app.use(observeRequest);
   app.use(globalRateLimit());
   app.use(healthRoutes(pool));
   app.use(

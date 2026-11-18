@@ -36,6 +36,14 @@ pnpm dev
 
 `GET /healthz` responde `200` cuando PostgreSQL está disponible. `pnpm build`, `pnpm lint` y `pnpm test` ejecutan compilación, lint y pruebas. Husky ejecuta `pnpm lint` antes de cada commit.
 
+## Observabilidad
+
+El agente de New Relic se precarga en `pnpm dev` y `pnpm start` antes de Express y PostgreSQL. Configura `NEW_RELIC_LICENSE_KEY` en el entorno para enviar trazas distribuidas, spans de HTTP/SQL, métricas APM, errores y logs. `SERVICE_NAME` identifica la aplicación en New Relic y en cada log; `NODE_ENV` define `serviceEnvironment`. `OBSERVABILITY_LOGGING_FORMAT` controla la salida local de los logs de la aplicación: `json` (predeterminado) o `console` (campos legibles en una línea). New Relic recibe el mismo evento estructurado en ambos casos; sin licencia, los logs siguen saliendo por stdout. El agente envía los logs mediante `recordLogEvent`; stdout queda disponible para recolección externa, por lo que evita reenviarlo a New Relic desde otra tubería para no duplicarlos.
+
+`SLOW_QUERY_THRESHOLD=100ms` habilita las muestras de consultas SQL lentas de New Relic a partir de 100 ms. El umbral acepta un número positivo de milisegundos con sufijo `ms`; el SQL se registra ofuscado según la configuración predeterminada del agente.
+
+Cada respuesta incluye `x-request-id` con un UUID generado por el servidor. Los errores incluyen el mismo valor en `requestId`, por ejemplo `{ "error": "recurso no encontrado", "requestId": "..." }`. Los logs por solicitud registran método, ruta de Express sin parámetros concretos ni query, código HTTP, duración, IP, user-agent y, tras autenticar, ID y rol del usuario. El ID de traza y span se añaden cuando New Relic los proporciona. El agente recibe `requestId`, servicio, entorno, IP, user-agent e identidad autenticada como atributos de la transacción. No se registran cuerpos, tokens, correos ni parámetros de consulta. `req.ip` usa la conexión directa; si la API queda detrás de un proxy, configura `trust proxy` solo para los proxies de confianza.
+
 ## API
 
 Todos los endpoints bajo `/api` requieren `Authorization: Bearer <JWT>`, excepto `POST /api/auth/login` y `POST /api/auth/register`. El token dura una hora; el rol firmado se compara con PostgreSQL en cada solicitud. El administrador puede leer, crear, actualizar y eliminar productos; el colaborador puede leer, crear y actualizar.
@@ -61,7 +69,7 @@ Los productos requieren `name` (1–250 caracteres), `description`, `price` (nú
 
 El login recibe `{ "email": "admin@example.com", "password": "..." }` y responde `{ "accessToken": "..." }`. Para crear un usuario envía `{ "name": "Colaborador", "email": "colaborador@example.com", "password": "una-contraseña-larga", "role": "collaborator" }`. La contraseña debe tener de 12 a 256 caracteres. Para cambiar el rol envía `{ "role": "admin" }` o `{ "role": "collaborator" }` a `/api/users/:id/role`; el sistema no permite degradar al último administrador.
 
-Los errores usan `{ "error": "..." }`: `400` para entradas inválidas, `401` para autenticación fallida, `403` para permisos insuficientes, `404` para recursos inexistentes, `409` para conflictos como email duplicado o último administrador y `429` para límites de solicitudes.
+Los errores usan `{ "error": "...", "requestId": "..." }`: `400` para entradas inválidas, `401` para autenticación fallida, `403` para permisos insuficientes, `404` para recursos inexistentes, `409` para conflictos como email duplicado o último administrador y `429` para límites de solicitudes.
 
 ## Pruebas de integración
 
