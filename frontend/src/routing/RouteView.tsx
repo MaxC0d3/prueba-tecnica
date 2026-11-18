@@ -4,6 +4,7 @@ import { ClientRestrictedPage } from "../pages/ClientRestrictedPage";
 import { LoginPage } from "../pages/LoginPage";
 import { RegisterPage } from "../pages/RegisterPage";
 import { AdminTemplate } from "../templates/AdminTemplate";
+import { Skeleton } from "../components/atoms/Skeleton";
 import type { Page } from "./useHashPage";
 
 type Session = ReturnType<typeof useSession>;
@@ -52,7 +53,8 @@ export function RouteView({
       <Suspense
         fallback={
           <div className="content">
-            <output>Cargando…</output>
+            <output className="visually-hidden">Cargando página…</output>
+            <Skeleton width="100%" height="60vh" />
           </div>
         }
       >
