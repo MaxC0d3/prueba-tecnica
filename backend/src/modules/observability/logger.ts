@@ -5,7 +5,9 @@ type Level = "info" | "warn" | "error";
 type Fields = Record<string, string | number | boolean | undefined>;
 
 export function log(level: Level, message: string, fields: Fields = {}) {
-  const { traceId, spanId } = newrelic.getTraceMetadata();
+  let traceId: string | undefined;
+  let spanId: string | undefined;
+  try { ({ traceId, spanId } = newrelic.getTraceMetadata()); } catch { /* Telemetry is optional. */ }
   const entry = {
     timestamp: Date.now(),
     level,
@@ -23,5 +25,5 @@ export function log(level: Level, message: string, fields: Fields = {}) {
       .map(([key, value]) => `${key}=${JSON.stringify(value)}`)
       .join(" ");
   process.stdout.write(`${output}\n`);
-  newrelic.recordLogEvent(entry);
+  try { newrelic.recordLogEvent(entry); } catch { /* Telemetry is optional. */ }
 }

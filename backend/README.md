@@ -34,7 +34,7 @@ Después inicia la API:
 pnpm dev
 ```
 
-`GET /livez` comprueba que el proceso HTTP está activo sin depender de PostgreSQL. `GET /readyz` comprueba la conexión a PostgreSQL y responde `503` cuando no está disponible; `/healthz` conserva ese mismo comportamiento por compatibilidad. El tiempo máximo de conexión del pool se configura con `DATABASE_CONNECTION_TIMEOUT_MS` (5 segundos por defecto). `pnpm build`, `pnpm lint` y `pnpm test` ejecutan compilación, lint y pruebas. Husky ejecuta `pnpm lint` antes de cada commit.
+Antes de escuchar HTTP, el servidor valida el entorno y comprueba PostgreSQL con `SELECT 1`; ambos son críticos y detienen el arranque si fallan. New Relic es opcional. Cada comprobación registra estado y duración, y `server_started` se emite solo después de escuchar. `GET /livez` comprueba que el proceso HTTP está activo sin depender de PostgreSQL. `GET /readyz` comprueba la conexión a PostgreSQL y responde `503` cuando no está disponible; `/healthz` conserva ese mismo comportamiento por compatibilidad. El tiempo máximo de conexión y de comprobación del pool se configura con `DATABASE_CONNECTION_TIMEOUT_MS` (5 segundos por defecto). `pnpm build`, `pnpm lint` y `pnpm test` ejecutan compilación, lint y pruebas. Husky ejecuta `pnpm lint` antes de cada commit.
 
 ## Observabilidad
 
