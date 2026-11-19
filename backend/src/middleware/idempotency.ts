@@ -8,6 +8,10 @@ import { parse } from "../shared/validation.js";
 type Receipt = { fingerprint: string; status: number; body: unknown };
 type Result = { status: number; body?: unknown };
 
+export async function purgeExpiredReceipts(pool: Pool): Promise<void> {
+  await pool.query("DELETE FROM idempotency_receipts WHERE expires_at < NOW()");
+}
+
 export async function respondIdempotently(
   pool: Pool,
   req: Request,

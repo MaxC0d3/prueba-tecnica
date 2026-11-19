@@ -2,11 +2,13 @@ import type { Response } from "express";
 import jwt from "jsonwebtoken";
 import { config } from "../../config.js";
 
-export const SESSION_COOKIE = "cemaco_session";
+const secure = config.NODE_ENV !== "development";
+
+export const SESSION_COOKIE = secure ? "__Host-cemaco_session" : "cemaco_session";
 
 const cookieOptions = {
   httpOnly: true,
-  secure: config.NODE_ENV === "production",
+  secure,
   sameSite: "strict" as const,
   path: "/",
 };

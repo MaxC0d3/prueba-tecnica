@@ -7,6 +7,7 @@ import { findUserByEmail } from "../modules/users/users.repository.js";
 import { roleSchema } from "../modules/users/users.schema.js";
 import newrelic from "newrelic";
 import { clearSessionCookie, SESSION_COOKIE } from "../modules/auth/session-cookie.js";
+import { JWT_CLAIMS } from "../modules/auth/auth.service.js";
 
 export function authenticate(pool: Pool): RequestHandler {
   return async (req, res, next) => {
@@ -23,6 +24,7 @@ export function authenticate(pool: Pool): RequestHandler {
       if (!token) throw new ApiError(401, "autenticación requerida");
       const decoded = jwt.verify(token, config.JWT_SECRET, {
         algorithms: ["HS256"],
+        ...JWT_CLAIMS,
       });
       if (
         typeof decoded === "string" ||

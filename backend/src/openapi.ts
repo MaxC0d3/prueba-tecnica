@@ -1,3 +1,5 @@
+import { SESSION_COOKIE } from "./modules/auth/session-cookie.js";
+
 const schema = (name: string) => ({ $ref: `#/components/schemas/${name}` });
 const response = (name: string) => ({ $ref: `#/components/responses/${name}` });
 const json = (name: string) => ({
@@ -190,7 +192,7 @@ export const openApi = {
   components: {
     securitySchemes: {
       bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
-      sessionCookie: { type: "apiKey", in: "cookie", name: "cemaco_session" },
+      sessionCookie: { type: "apiKey", in: "cookie", name: SESSION_COOKIE },
     },
     responses: {
       BadRequest: { description: "Entrada, parámetro, cursor o JSON inválido", ...json("ApiError") },
@@ -278,7 +280,7 @@ export const openApi = {
         properties: {
           name: { type: "string", minLength: 1, maxLength: 250 },
           email: schema("Email"),
-          password: { type: "string", minLength: 12, maxLength: 256, format: "password" },
+          password: { type: "string", minLength: 12, maxLength: 256, format: "password", description: "Debe incluir minúscula, mayúscula, número y símbolo" },
           role: schema("Role"),
         },
       },

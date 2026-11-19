@@ -50,6 +50,16 @@ test("invalid environment fails before opening HTTP", async () => {
   assert.doesNotMatch(run.output(), /server_started/);
 });
 
+test("missing NODE_ENV or long JWT expiry fails before opening HTTP", async () => {
+  const cases: Record<string, string>[] = [{ NODE_ENV: "" }, { JWT_EXPIRES_IN: "100y" }, { JWT_EXPIRES_IN: "13h" }];
+  for (const overrides of cases) {
+    const run = start(overrides);
+    const [code] = await once(run.child, "exit");
+    assert.equal(code, 1);
+    assert.doesNotMatch(run.output(), /server_started/);
+  }
+});
+
 test("unavailable PostgreSQL fails fast without server_started", async () => {
   const run = start({ DATABASE_URL: "postgres://unused:unused@127.0.0.1:1/unused", DATABASE_CONNECTION_TIMEOUT_MS: "200" });
   const [code] = await once(run.child, "exit");

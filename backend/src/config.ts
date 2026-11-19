@@ -2,9 +2,7 @@ import "dotenv/config";
 import { z } from "zod";
 
 const envSchema = z.object({
-  NODE_ENV: z
-    .enum(["development", "test", "production"])
-    .default("development"),
+  NODE_ENV: z.enum(["development", "test", "production"]),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   DATABASE_CONNECTION_TIMEOUT_MS: z.coerce.number().int().positive().default(5_000),
   DATABASE_URL: z
@@ -12,7 +10,17 @@ const envSchema = z.object({
     .min(1)
     .default("postgres://cemaco:cemaco@localhost:5432/cemaco"),
   JWT_SECRET: z.string().min(32),
-  JWT_EXPIRES_IN: z.string().default("1h"),
+  JWT_EXPIRES_IN: z
+    .string()
+    .regex(/^[1-9]\d*[smh]$/, "debe usar s, m o h, por ejemplo 1h")
+    .refine(
+      (value) =>
+        Number(value.slice(0, -1)) *
+          { s: 1, m: 60, h: 3600 }[value.at(-1) as "s" | "m" | "h"] <=
+        12 * 3600,
+      "no puede superar 12h",
+    )
+    .default("1h"),
   BODY_LIMIT: z.string().default("2mb"),
   SERVICE_NAME: z.string().min(1).default("cemaco-products-api"),
   OBSERVABILITY_LOGGING_FORMAT: z.enum(["console", "json"]).default("json"),

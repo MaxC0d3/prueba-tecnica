@@ -25,8 +25,18 @@ try {
   const { startServer } = await import("./bootstrap.js");
   const { createApp } = await import("./app.js");
   server = await startServer(createApp(pool), pool, config.PORT);
+  const { purgeExpiredReceipts } = await import("./middleware/idempotency.js");
+  const purge = () =>
+    purgeExpiredReceipts(pool!).catch(() =>
+      log?.("error", "idempotency_purge_failed", { dependency: "postgresql" }),
+    );
+  void purge();
+  const purgeTimer = setInterval(purge, 60 * 60_000).unref();
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
-    process.once(signal, () => server!.close(() => void pool!.end()));
+    process.once(signal, () => {
+      clearInterval(purgeTimer);
+      server!.close(() => void pool!.end());
+    });
   }
 } catch (error) {
   log?.("error", "startup_failed", { status: "failed" });

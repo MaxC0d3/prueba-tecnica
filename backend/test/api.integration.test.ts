@@ -11,17 +11,19 @@ import { createApp } from "../src/app.js";
 import { config } from "../src/config.js";
 import { createUser } from "../src/modules/users/users.service.js";
 import { decodeCursor } from "../src/modules/products/product-cursor.js";
+import { SESSION_COOKIE } from "../src/modules/auth/session-cookie.js";
+import { JWT_CLAIMS } from "../src/modules/auth/auth.service.js";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
 function sessionCookie(response: Response) {
   const cookie = response.headers.get("set-cookie")?.split(";")[0];
-  assert.ok(cookie?.startsWith("cemaco_session="));
+  assert.ok(cookie?.startsWith(`${SESSION_COOKIE}=`));
   return cookie;
 }
 
 function sessionToken(cookie: string) {
-  return decodeURIComponent(cookie.slice("cemaco_session=".length));
+  return decodeURIComponent(cookie.slice(SESSION_COOKIE.length + 1));
 }
 
 test(
@@ -74,7 +76,7 @@ test(
         !headers.has("idempotency-key")
       )
         headers.set("idempotency-key", randomUUID());
-      if (token?.startsWith("cemaco_session=")) headers.set("cookie", token);
+      if (token?.startsWith(`${SESSION_COOKIE}=`)) headers.set("cookie", token);
       else if (token) headers.set("authorization", `Bearer ${token}`);
       return fetch(`${base}${path}`, { ...init, headers });
     };
@@ -83,7 +85,7 @@ test(
       const admin = await createUser(pool, {
         name: "Admin",
         email: "admin@example.com",
-        password: "long-test-password",
+        password: "Long-test-password1",
         role: "admin",
       });
       const login = await request("/api/auth/login", undefined, {
@@ -98,12 +100,13 @@ test(
         method: "POST",
         body: JSON.stringify({
           email: "admin@example.com",
-          password: "long-test-password",
+          password: "Long-test-password1",
         }),
       });
       assert.equal(adminLogin.status, 200);
       const adminCookie = sessionCookie(adminLogin);
       assert.match(adminLogin.headers.get("set-cookie") ?? "", /; HttpOnly/i);
+      assert.match(adminLogin.headers.get("set-cookie") ?? "", /; Secure/i);
       const adminSession = (await adminLogin.json()) as {
         email: string;
         role: string;
@@ -122,18 +125,26 @@ test(
       const unauthorizedUsers = await request("/api/users");
       assert.equal(unauthorizedUsers.status, 401);
       const expiredToken = jwt.sign({ email: admin.email }, config.JWT_SECRET, {
+        ...JWT_CLAIMS,
         subject: admin.email,
         expiresIn: -1,
       });
       assert.equal((await request("/api/products", expiredToken)).status, 401);
       const noRoleToken = jwt.sign({ email: admin.email }, config.JWT_SECRET, {
+        ...JWT_CLAIMS,
         subject: admin.email,
       });
+      const foreignAudienceToken = jwt.sign(
+        { email: admin.email, role: "admin" },
+        config.JWT_SECRET,
+        { subject: admin.email },
+      );
+      assert.equal((await request("/api/users", foreignAudienceToken)).status, 401);
       assert.equal((await request("/api/users", noRoleToken)).status, 401);
       const unknownToken = jwt.sign(
         { email: "missing@example.com", role: "admin" },
         config.JWT_SECRET,
-        { subject: "missing@example.com" },
+        { ...JWT_CLAIMS, subject: "missing@example.com" },
       );
       assert.equal((await request("/api/products", unknownToken)).status, 401);
       const created = await request("/api/users", adminToken, {
@@ -141,7 +152,7 @@ test(
         body: JSON.stringify({
           name: "Colab",
           email: "colab@example.com",
-          password: "long-test-password",
+          password: "Long-test-password1",
           role: "collaborator",
         }),
       });
@@ -165,7 +176,7 @@ test(
         method: "POST",
         body: JSON.stringify({
           email: "colab@example.com",
-          password: "long-test-password",
+          password: "Long-test-password1",
         }),
       });
       const collaboratorToken = sessionToken(sessionCookie(collaboratorLogin));
@@ -180,7 +191,7 @@ test(
             body: JSON.stringify({
               name: "Otro",
               email: "otro@example.com",
-              password: "long-test-password",
+              password: "Long-test-password1",
               role: "collaborator",
             }),
           })
@@ -388,7 +399,7 @@ test(
         method: "POST",
         body: JSON.stringify({
           email: "colab@example.com",
-          password: "long-test-password",
+          password: "Long-test-password1",
         }),
       });
       const promotedToken = sessionToken(sessionCookie(promotedLogin));
@@ -440,7 +451,7 @@ test(
       await createUser(pool, {
         name: "Admin",
         email: "admin-idem@example.com",
-        password: "long-test-password",
+        password: "Long-test-password1",
         role: "admin",
       });
       const login = await fetch(`${base}/api/auth/login`, {
@@ -448,7 +459,7 @@ test(
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           email: "admin-idem@example.com",
-          password: "long-test-password",
+          password: "Long-test-password1",
         }),
       });
       const cookie = sessionCookie(login);
@@ -534,7 +545,7 @@ test(
       const userBody = {
         name: "Colaborador",
         email: "idem-user@example.com",
-        password: "long-test-password",
+        password: "Long-test-password1",
         role: "collaborator",
       };
       const created = await request("POST", "/api/users", userKey, userBody);

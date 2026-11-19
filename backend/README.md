@@ -15,7 +15,7 @@ pnpm install
 cp .env.example .env
 ```
 
-Edita `.env` y reemplaza `JWT_SECRET` por un secreto aleatorio de al menos 32 caracteres. Las credenciales en `docker-compose.yml` son solo para desarrollo local.
+Edita `.env` y reemplaza `JWT_SECRET` por un secreto aleatorio de al menos 32 caracteres. `NODE_ENV` es obligatorio (`development`, `test` o `production`); el arranque falla si falta. `JWT_EXPIRES_IN` acepta `s`, `m` o `h` con un máximo de `12h`. Las credenciales en `docker-compose.yml` son solo para desarrollo local.
 
 ```sh
 docker compose up -d postgres
@@ -25,7 +25,7 @@ pnpm db:migrate
 Crea el administrador inicial una sola vez. El comando es idempotente y lee la contraseña del entorno, no de argumentos:
 
 ```sh
-BOOTSTRAP_ADMIN_NAME='Admin' BOOTSTRAP_ADMIN_EMAIL='admin@example.com' BOOTSTRAP_ADMIN_PASSWORD='una-contraseña-larga' pnpm db:seed-admin
+BOOTSTRAP_ADMIN_NAME='Admin' BOOTSTRAP_ADMIN_EMAIL='admin@example.com' BOOTSTRAP_ADMIN_PASSWORD='Una-contraseña-larga1' pnpm db:seed-admin
 ```
 
 Después inicia la API:
@@ -95,9 +95,18 @@ El listado se ordena por `created_at, id`; `quantity` filtra por igualdad. El l�
 
 Los productos requieren `name` (1–250 caracteres), `description`, `price` (número no negativo), `quantity` (entero no negativo) y `sku` (entero). `image` es opcional y se envía como base64. En actualizaciones parciales se envía al menos un campo.
 
-El login recibe `{ "email": "admin@example.com", "password": "..." }`, establece la cookie HttpOnly `cemaco_session` y responde `{ "email": "admin@example.com", "role": "admin" }`. Para crear un usuario envía `{ "name": "Colaborador", "email": "colaborador@example.com", "password": "una-contraseña-larga", "role": "collaborator" }`. La contraseña debe tener de 12 a 256 caracteres. Para cambiar el rol envía `{ "role": "admin" }` o `{ "role": "collaborator" }` a `/api/users/:id/role`; el sistema no permite degradar al último administrador.
+El login recibe `{ "email": "admin@example.com", "password": "..." }`, establece la cookie HttpOnly `__Host-cemaco_session` (`cemaco_session` sin `Secure` solo con `NODE_ENV=development`) y responde `{ "email": "admin@example.com", "role": "admin" }`. Para crear un usuario envía `{ "name": "Colaborador", "email": "colaborador@example.com", "password": "Una-contraseña-larga1", "role": "collaborator" }`. La contraseña debe tener de 12 a 256 caracteres e incluir minúscula, mayúscula, número y símbolo, igual que en el registro y en `db:seed-admin`. Para cambiar el rol envía `{ "role": "admin" }` o `{ "role": "collaborator" }` a `/api/users/:id/role`; el sistema no permite degradar al último administrador.
 
 Los errores usan `{ "error": "...", "requestId": "..." }`: `400` para entradas inválidas, `401` para autenticación fallida, `403` para permisos insuficientes, `404` para recursos inexistentes, `409` para conflictos como email duplicado o último administrador y `429` para límites de solicitudes.
+
+## Seguridad
+
+- Helmet añade HSTS, `X-Content-Type-Options`, CSP, `frame-ancestors`, `Referrer-Policy` y el resto de sus encabezados predeterminados.
+- `/openapi.json` y `/api/docs` no se publican con `NODE_ENV=production`.
+- No hay middleware CORS: el navegador bloquea lecturas cross-origin. Junto con la cookie `SameSite=Strict` y cuerpos JSON, esto mitiga CSRF. Sirve el frontend en el mismo sitio que la API.
+- Los JWT incluyen y verifican `iss=cemaco-products-api` y `aud=cemaco-session`.
+- Los recibos de idempotencia caducados se purgan al arrancar y cada hora.
+- Riesgo aceptado: `POST /api/auth/register` responde `409` si el email ya existe, lo que permite enumerar cuentas. Mitigación actual: 5 registros por hora por IP. Eliminarlo exige verificación por email, que la API no tiene.
 
 ## Pruebas de integración
 

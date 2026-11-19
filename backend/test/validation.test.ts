@@ -5,6 +5,7 @@ import {
   encodeCursor,
 } from "../src/modules/products/product-cursor.js";
 import { registerSchema } from "../src/modules/auth/auth.schema.js";
+import { createUserSchema, seedAdminSchema } from "../src/modules/users/users.schema.js";
 import {
   createProductSchema,
   productListQuerySchema,
@@ -117,4 +118,12 @@ test("product list query validates and converts bounded integer strings", () => 
     false,
   );
   assert.deepEqual(productListQuerySchema.parse({ page: "ignored" }), {});
+});
+
+test("admin-created and seeded users require the same strong password", () => {
+  const base = { name: "Admin", email: "admin@example.com" };
+  for (const schema of [createUserSchema.omit({ role: true }), seedAdminSchema]) {
+    assert.equal(schema.safeParse({ ...base, password: "long-test-password" }).success, false);
+    assert.equal(schema.safeParse({ ...base, password: "Long-test-password1" }).success, true);
+  }
 });

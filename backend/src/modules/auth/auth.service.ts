@@ -7,6 +7,11 @@ import { findUserCredential } from "../users/users.repository.js";
 import { createUser } from "../users/users.service.js";
 import type { PublicUser, Role } from "../../shared/types.js";
 
+export const JWT_CLAIMS = {
+  issuer: "cemaco-products-api",
+  audience: "cemaco-session",
+};
+
 function issueSession(user: Pick<PublicUser, "email" | "role">): {
   accessToken: string;
   role: Role;
@@ -16,6 +21,7 @@ function issueSession(user: Pick<PublicUser, "email" | "role">): {
       { email: user.email, role: user.role },
       config.JWT_SECRET,
       {
+        ...JWT_CLAIMS,
         subject: user.email,
         expiresIn: config.JWT_EXPIRES_IN as jwt.SignOptions["expiresIn"],
       },
