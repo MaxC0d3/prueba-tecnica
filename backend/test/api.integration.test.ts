@@ -18,7 +18,7 @@ const databaseUrl = process.env.TEST_DATABASE_URL;
 
 function sessionCookie(response: Response) {
   const cookie = response.headers.get("set-cookie")?.split(";")[0];
-  assert.ok(cookie?.startsWith(`${SESSION_COOKIE}=`));
+  if (!cookie?.startsWith(`${SESSION_COOKIE}=`)) throw new Error("cookie de sesión ausente");
   return cookie;
 }
 

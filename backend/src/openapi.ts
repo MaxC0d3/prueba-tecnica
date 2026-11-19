@@ -18,7 +18,6 @@ const idempotencyKey = {
   description: "UUID único por operación. Reutilizarlo con la misma petición devuelve la respuesta original durante 24 horas.",
   schema: { type: "string", format: "uuid" },
 };
-const bearer = [{ bearerAuth: [] }];
 const sessionAuth = [{ sessionCookie: [] }, { bearerAuth: [] }];
 const authErrors = { "401": response("Unauthorized"), "403": response("Forbidden"), "429": response("RateLimited"), "500": response("ServerError") };
 const writeErrors = { "400": response("BadRequest"), "409": response("Conflict"), "413": response("TooLarge"), ...authErrors };
