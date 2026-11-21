@@ -13,7 +13,9 @@ test("OpenAPI y Swagger UI sirven el mismo contrato", async () => {
     const base = `http://127.0.0.1:${address.port}`;
     const contract = await fetch(`${base}/openapi.json`);
     assert.equal(contract.status, 200);
-    const spec = await contract.json() as { paths: Record<string, Record<string, unknown>> };
+    const spec = (await contract.json()) as {
+      paths: Record<string, Record<string, unknown>>;
+    };
     assert.ok(spec.paths["/api/products/{id}"]?.delete);
     assert.ok(spec.paths["/api/users/{id}/role"]?.patch);
 

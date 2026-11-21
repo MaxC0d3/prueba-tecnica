@@ -182,7 +182,9 @@ export function UsersPage({
                         {changingRole === user.id && (
                           <>
                             <span className="spinner" aria-hidden="true" />
-                            <output className="visually-hidden">Actualizando rol</output>
+                            <output className="visually-hidden">
+                              Actualizando rol
+                            </output>
                           </>
                         )}
                       </span>

@@ -5,7 +5,10 @@ import { emailSchema } from "../modules/auth/auth.schema.js";
 const rejected: RequestHandler = (_req, res) => {
   res
     .status(429)
-    .json({ error: "demasiadas solicitudes; intenta de nuevo más tarde", requestId: res.locals.requestId });
+    .json({
+      error: "demasiadas solicitudes; intenta de nuevo más tarde",
+      requestId: res.locals.requestId,
+    });
 };
 
 // shortcut: los contadores son por proceso, usar un almacén compartido al ejecutar varias réplicas.

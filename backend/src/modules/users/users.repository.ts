@@ -29,12 +29,26 @@ export async function findUserByEmail(
   return rows[0];
 }
 
+export async function findCurrentSessionUser(
+  pool: Pool,
+  email: string,
+  jti: string,
+): Promise<PublicUser | undefined> {
+  const { rows } = await pool.query<PublicUser>(
+    `SELECT ${publicColumns} FROM users
+     WHERE email = $1 AND is_active = TRUE
+       AND NOT EXISTS (SELECT 1 FROM revoked_tokens WHERE jti = $2)`,
+    [email, jti],
+  );
+  return rows[0];
+}
+
 export async function findUserCredential(
   pool: Pool,
   email: string,
 ): Promise<UserCredential | undefined> {
   const { rows } = await pool.query<UserCredential>(
-    `SELECT ${publicColumns}, password FROM users WHERE email = $1`,
+    `SELECT ${publicColumns}, password FROM users WHERE email = $1 AND is_active = TRUE`,
     [email],
   );
   return rows[0];

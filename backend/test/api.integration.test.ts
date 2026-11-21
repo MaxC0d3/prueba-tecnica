@@ -18,7 +18,8 @@ const databaseUrl = process.env.TEST_DATABASE_URL;
 
 function sessionCookie(response: Response) {
   const cookie = response.headers.get("set-cookie")?.split(";")[0];
-  if (!cookie?.startsWith(`${SESSION_COOKIE}=`)) throw new Error("cookie de sesión ausente");
+  if (!cookie?.startsWith(`${SESSION_COOKIE}=`))
+    throw new Error("cookie de sesión ausente");
   return cookie;
 }
 
@@ -60,7 +61,18 @@ test(
         "utf8",
       ),
     );
-    await pool.query("TRUNCATE products, users CASCADE");
+    await pool.query(
+      await readFile(
+        join(
+          fileURLToPath(new URL(".", import.meta.url)),
+          "..",
+          "migrations",
+          "004_auth_sessions.sql",
+        ),
+        "utf8",
+      ),
+    );
+    await pool.query("TRUNCATE products, users, revoked_tokens CASCADE");
     const server = createServer(createApp(pool));
     await new Promise<void>((resolve) => server.listen(0, resolve));
     const address = server.address();
@@ -139,7 +151,10 @@ test(
         config.JWT_SECRET,
         { subject: admin.email },
       );
-      assert.equal((await request("/api/users", foreignAudienceToken)).status, 401);
+      assert.equal(
+        (await request("/api/users", foreignAudienceToken)).status,
+        401,
+      );
       assert.equal((await request("/api/users", noRoleToken)).status, 401);
       const unknownToken = jwt.sign(
         { email: "missing@example.com", role: "admin" },
@@ -226,14 +241,8 @@ test(
       const clientClaims = jwt.verify(clientToken, config.JWT_SECRET);
       assert.ok(typeof clientClaims !== "string");
       assert.equal(clientClaims.role, "client");
-      assert.equal(
-        (await request("/api/products", clientCookie)).status,
-        403,
-      );
-      assert.equal(
-        (await request("/api/users", clientCookie)).status,
-        403,
-      );
+      assert.equal((await request("/api/products", clientCookie)).status, 403);
+      assert.equal((await request("/api/users", clientCookie)).status, 403);
       assert.equal(
         (
           await request("/api/auth/register", undefined, {
@@ -383,17 +392,9 @@ test(
         ).status,
         200,
       );
-      const remainingProductId = ((await products[1]!.json()) as { id: string })
-        .id;
       assert.equal(
-        (
-          await request(
-            `/api/products/${remainingProductId}`,
-            collaboratorToken,
-            { method: "DELETE" },
-          )
-        ).status,
-        401,
+        (await request("/api/users", collaboratorToken)).status,
+        200,
       );
       const promotedLogin = await request("/api/auth/login", undefined, {
         method: "POST",
@@ -403,21 +404,173 @@ test(
         }),
       });
       const promotedToken = sessionToken(sessionCookie(promotedLogin));
-      assert.equal(
-        (
-          await request(`/api/products/${remainingProductId}`, promotedToken, {
-            method: "DELETE",
-          })
-        ).status,
-        204,
-      );
+      assert.equal((await request("/api/users", promotedToken)).status, 200);
       assert.equal((await request("/api/products", undefined)).status, 401);
       assert.equal((await request("/healthz")).status, 200);
     } finally {
       await new Promise<void>((resolve, reject) =>
         server.close((error) => (error ? reject(error) : resolve())),
       );
-      await pool.query("TRUNCATE products, users CASCADE");
+      await pool.query("TRUNCATE products, users, revoked_tokens CASCADE");
+      await pool.end();
+    }
+  },
+);
+
+test(
+  "JWT sessions are revocable, current roles and active state govern access",
+  { skip: !databaseUrl },
+  async () => {
+    const pool = new pg.Pool({ connectionString: databaseUrl });
+    const migrations = join(
+      fileURLToPath(new URL(".", import.meta.url)),
+      "..",
+      "migrations",
+    );
+    for (const name of [
+      "001_init.sql",
+      "002_client_role.sql",
+      "003_idempotency.sql",
+      "004_auth_sessions.sql",
+    ]) {
+      await pool.query(await readFile(join(migrations, name), "utf8"));
+    }
+    await pool.query("TRUNCATE products, users, revoked_tokens CASCADE");
+    const server = createServer(createApp(pool));
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const base = `http://127.0.0.1:${address.port}`;
+    const request = (path: string, token?: string, init: RequestInit = {}) =>
+      fetch(`${base}${path}`, {
+        ...init,
+        headers: {
+          ...(init.body ? { "content-type": "application/json" } : {}),
+          ...(init.method === "PATCH"
+            ? { "idempotency-key": randomUUID() }
+            : {}),
+          ...(token?.startsWith(`${SESSION_COOKIE}=`)
+            ? { cookie: token }
+            : token
+              ? { authorization: `Bearer ${token}` }
+              : {}),
+          ...init.headers,
+        },
+      });
+
+    try {
+      await createUser(pool, {
+        name: "Admin",
+        email: "session-admin@example.com",
+        password: "Long-test-password1",
+        role: "admin",
+      });
+      const worker = await createUser(pool, {
+        name: "Worker",
+        email: "session-worker@example.com",
+        password: "Long-test-password1",
+        role: "collaborator",
+      });
+      const login = await request("/api/auth/login", undefined, {
+        method: "POST",
+        body: JSON.stringify({
+          email: "session-admin@example.com",
+          password: "Long-test-password1",
+        }),
+      });
+      const adminCookie = sessionCookie(login);
+      const adminToken = sessionToken(adminCookie);
+      const workerLogin = await request("/api/auth/login", undefined, {
+        method: "POST",
+        body: JSON.stringify({
+          email: "session-worker@example.com",
+          password: "Long-test-password1",
+        }),
+      });
+      const workerToken = sessionToken(sessionCookie(workerLogin));
+
+      assert.equal((await request("/api/users", workerToken)).status, 403);
+      assert.equal(
+        (
+          await request(`/api/users/${worker.id}/role`, adminToken, {
+            method: "PATCH",
+            body: JSON.stringify({ role: "admin" }),
+          })
+        ).status,
+        200,
+      );
+      assert.equal((await request("/api/users", workerToken)).status, 200);
+      assert.equal(
+        (
+          await request(`/api/users/${worker.id}/role`, adminToken, {
+            method: "PATCH",
+            body: JSON.stringify({ role: "collaborator" }),
+          })
+        ).status,
+        200,
+      );
+      assert.equal((await request("/api/users", workerToken)).status, 403);
+
+      const logouts = await Promise.all([
+        request("/api/auth/logout", adminCookie, { method: "POST" }),
+        request("/api/auth/logout", adminCookie, { method: "POST" }),
+      ]);
+      assert.deepEqual(
+        logouts.map((response) => response.status),
+        [204, 204],
+      );
+      assert.equal((await request("/api/users", adminToken)).status, 401);
+      const revoked = await pool.query<{ expires_at: Date }>(
+        "SELECT expires_at FROM revoked_tokens WHERE jti = $1",
+        [(jwt.decode(adminToken) as jwt.JwtPayload).jti],
+      );
+      assert.equal(revoked.rows.length, 1);
+      assert.ok(revoked.rows[0]!.expires_at > new Date());
+
+      await pool.query("UPDATE users SET is_active = false WHERE id = $1", [
+        worker.id,
+      ]);
+      assert.equal((await request("/api/products", workerToken)).status, 401);
+      assert.equal(
+        (
+          await request("/api/auth/login", undefined, {
+            method: "POST",
+            body: JSON.stringify({
+              email: "session-worker@example.com",
+              password: "Long-test-password1",
+            }),
+          })
+        ).status,
+        401,
+      );
+
+      const noExpiryToken = jwt.sign(
+        { email: "session-worker@example.com", role: "admin" },
+        config.JWT_SECRET,
+        {
+          ...JWT_CLAIMS,
+          subject: "session-worker@example.com",
+          jwtid: randomUUID(),
+        },
+      );
+      assert.equal((await request("/api/users", noExpiryToken)).status, 401);
+
+      const expiredToken = jwt.sign(
+        { email: "session-worker@example.com", role: "admin" },
+        config.JWT_SECRET,
+        {
+          ...JWT_CLAIMS,
+          subject: "session-worker@example.com",
+          jwtid: randomUUID(),
+          expiresIn: -1,
+        },
+      );
+      assert.equal((await request("/api/users", expiredToken)).status, 401);
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+      await pool.query("TRUNCATE products, users, revoked_tokens CASCADE");
       await pool.end();
     }
   },
@@ -437,6 +590,7 @@ test(
       "001_init.sql",
       "002_client_role.sql",
       "003_idempotency.sql",
+      "004_auth_sessions.sql",
     ]) {
       await pool.query(await readFile(join(migrations, name), "utf8"));
     }

@@ -18,7 +18,9 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
     "type" in error &&
     error.type === "entity.too.large"
   ) {
-    return res.status(413).json({ error: "cuerpo demasiado grande", requestId });
+    return res
+      .status(413)
+      .json({ error: "cuerpo demasiado grande", requestId });
   }
   if (error instanceof URIError)
     return res.status(400).json({ error: "parámetro inválido", requestId });

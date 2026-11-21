@@ -7,7 +7,8 @@ import newrelic from "newrelic";
 process.env.NEW_RELIC_LICENSE_KEY = "";
 const { config } = await import("../src/config.js");
 const { log } = await import("../src/modules/observability/logger.js");
-const { reportError } = await import("../src/modules/observability/report-error.js");
+const { reportError } =
+  await import("../src/modules/observability/report-error.js");
 
 test("reportError preserves AggregateError identity and adds a safe network summary once", (t) => {
   const connectionError = Object.assign(new Error("private host details"), {
@@ -47,9 +48,12 @@ test("reportError retains connection timeout and PostgreSQL error details", (t) 
   assert.equal(failure.message, "connection timeout");
   assert.equal(failure.code, "ETIMEDOUT");
 
-  const postgresFailure = Object.assign(new Error('relation "users" does not exist'), {
-    code: "42P01",
-  });
+  const postgresFailure = Object.assign(
+    new Error('relation "users" does not exist'),
+    {
+      code: "42P01",
+    },
+  );
   reportError(postgresFailure);
 
   assert.equal(report.mock.callCount(), 2);
@@ -98,11 +102,19 @@ test("application logs keep their fields in both output formats", (t) => {
 
 test("New Relic enables slow SQL samples at the configured threshold", () => {
   const configFile = fileURLToPath(new URL("../newrelic.cjs", import.meta.url));
-  const load = (threshold: string) => spawnSync(
-    process.execPath,
-    ["-e", "process.stdout.write(JSON.stringify(require(process.argv[1]).config))", configFile],
-    { encoding: "utf8", env: { ...process.env, SLOW_QUERY_THRESHOLD: threshold } },
-  );
+  const load = (threshold: string) =>
+    spawnSync(
+      process.execPath,
+      [
+        "-e",
+        "process.stdout.write(JSON.stringify(require(process.argv[1]).config))",
+        configFile,
+      ],
+      {
+        encoding: "utf8",
+        env: { ...process.env, SLOW_QUERY_THRESHOLD: threshold },
+      },
+    );
 
   const valid = load("100ms");
   assert.equal(valid.status, 0, valid.stderr);

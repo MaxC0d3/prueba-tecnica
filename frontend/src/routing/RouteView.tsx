@@ -9,10 +9,14 @@ import type { Page } from "./useHashPage";
 
 type Session = ReturnType<typeof useSession>;
 const ProductsPage = lazy(() =>
-  import("../pages/ProductsPage").then(({ ProductsPage }) => ({ default: ProductsPage })),
+  import("../pages/ProductsPage").then(({ ProductsPage }) => ({
+    default: ProductsPage,
+  })),
 );
 const UsersPage = lazy(() =>
-  import("../pages/UsersPage").then(({ UsersPage }) => ({ default: UsersPage })),
+  import("../pages/UsersPage").then(({ UsersPage }) => ({
+    default: UsersPage,
+  })),
 );
 
 export function RouteView({

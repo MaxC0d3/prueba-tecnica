@@ -3,24 +3,21 @@ import type { Pool } from "pg";
 import jwt from "jsonwebtoken";
 import { config } from "../config.js";
 import { ApiError } from "../shared/api-error.js";
-import { findUserByEmail } from "../modules/users/users.repository.js";
-import { roleSchema } from "../modules/users/users.schema.js";
+import { findCurrentSessionUser } from "../modules/users/users.repository.js";
 import newrelic from "newrelic";
-import { clearSessionCookie, SESSION_COOKIE } from "../modules/auth/session-cookie.js";
+import {
+  clearSessionCookie,
+  getSessionToken,
+} from "../modules/auth/session-cookie.js";
 import { JWT_CLAIMS } from "../modules/auth/auth.service.js";
+
+const uuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function authenticate(pool: Pool): RequestHandler {
   return async (req, res, next) => {
     try {
-      const authorization = req.header("authorization");
-      const bearerToken = authorization?.match(/^Bearer ([^ ]+)$/i)?.[1];
-      const cookieToken = req
-        .header("cookie")
-        ?.split(";")
-        .map((cookie) => cookie.trim())
-        .find((cookie) => cookie.startsWith(`${SESSION_COOKIE}=`))
-        ?.slice(SESSION_COOKIE.length + 1);
-      const token = bearerToken || cookieToken;
+      const token = getSessionToken(req);
       if (!token) throw new ApiError(401, "autenticación requerida");
       const decoded = jwt.verify(token, config.JWT_SECRET, {
         algorithms: ["HS256"],
@@ -29,17 +26,26 @@ export function authenticate(pool: Pool): RequestHandler {
       if (
         typeof decoded === "string" ||
         typeof decoded.email !== "string" ||
-        decoded.sub !== decoded.email
+        decoded.sub !== decoded.email ||
+        typeof decoded.exp !== "number" ||
+        !Number.isFinite(decoded.exp) ||
+        typeof decoded.jti !== "string" ||
+        !uuidPattern.test(decoded.jti)
       )
         throw new ApiError(401, "token inválido");
-      const role = roleSchema.safeParse(decoded.role);
-      if (!role.success) throw new ApiError(401, "token inválido");
-      const user = await findUserByEmail(pool, decoded.email);
-      if (user?.role !== role.data) throw new ApiError(401, "token inválido");
-      res.locals.authRole = role.data;
+      const user = await findCurrentSessionUser(
+        pool,
+        decoded.email,
+        decoded.jti,
+      );
+      if (!user) throw new ApiError(401, "token inválido");
+      res.locals.authRole = user.role;
       res.locals.user = user;
       res.locals.sessionToken = token;
-      newrelic.addCustomAttributes({ userId: String(user.id), userRole: user.role });
+      newrelic.addCustomAttributes({
+        userId: String(user.id),
+        userRole: user.role,
+      });
       next();
     } catch (error) {
       if (

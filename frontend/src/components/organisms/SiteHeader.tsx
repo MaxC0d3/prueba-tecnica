@@ -14,12 +14,7 @@ export const SiteHeader = (
       <nav className="site-brand-tabs" aria-label="Marcas Cemaco">
         <a href="/jugueton">Juguetón</a>
         <a href="/" aria-label="Cemaco">
-          <img
-            src="/cemaco-logo.png"
-            alt="Cemaco"
-            width="92"
-            height="21"
-          />
+          <img src="/cemaco-logo.png" alt="Cemaco" width="92" height="21" />
         </a>
       </nav>
       <div className="site-promotions" aria-label="Promociones">
@@ -49,12 +44,7 @@ export const SiteHeader = (
     </div>
     <div className="site-header-main">
       <a className="site-main-logo" href="/" aria-label="Cemaco">
-        <img
-          src="/cemaco-home-logo.png"
-          alt="Cemaco"
-          width="162"
-          height="37"
-        />
+        <img src="/cemaco-home-logo.png" alt="Cemaco" width="162" height="37" />
       </a>
       <search
         className="site-search"

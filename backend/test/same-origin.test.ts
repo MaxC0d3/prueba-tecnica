@@ -29,15 +29,42 @@ test("state-changing requests from other sites are rejected", async () => {
   const host = `127.0.0.1:${port}`;
   try {
     assert.equal(await post(port, { host }), 204);
-    assert.equal(await post(port, { host, origin: `http://${host}`, "sec-fetch-site": "same-origin" }), 204);
     assert.equal(
-      await post(port, { host, origin: "http://localhost:5173", "sec-fetch-site": "same-origin" }),
+      await post(port, {
+        host,
+        origin: `http://${host}`,
+        "sec-fetch-site": "same-origin",
+      }),
       204,
     );
-    assert.equal(await post(port, { host, origin: "https://evil.example", "sec-fetch-site": "cross-site" }), 403);
-    assert.equal(await post(port, { host, "sec-fetch-site": "cross-site" }), 403);
-    assert.equal(await post(port, { host, "sec-fetch-site": "same-site" }), 403);
-    assert.equal(await post(port, { host, origin: "https://evil.example" }), 403);
+    assert.equal(
+      await post(port, {
+        host,
+        origin: "http://localhost:5173",
+        "sec-fetch-site": "same-origin",
+      }),
+      204,
+    );
+    assert.equal(
+      await post(port, {
+        host,
+        origin: "https://evil.example",
+        "sec-fetch-site": "cross-site",
+      }),
+      403,
+    );
+    assert.equal(
+      await post(port, { host, "sec-fetch-site": "cross-site" }),
+      403,
+    );
+    assert.equal(
+      await post(port, { host, "sec-fetch-site": "same-site" }),
+      403,
+    );
+    assert.equal(
+      await post(port, { host, origin: "https://evil.example" }),
+      403,
+    );
     assert.equal(await post(port, { host, origin: "null" }), 403);
   } finally {
     await new Promise<void>((resolve, reject) =>

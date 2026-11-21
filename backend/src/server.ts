@@ -26,9 +26,16 @@ try {
   const { createApp } = await import("./app.js");
   server = await startServer(createApp(pool), pool, config.PORT);
   const { purgeExpiredReceipts } = await import("./middleware/idempotency.js");
+  const { purgeExpiredRevokedTokens } =
+    await import("./modules/auth/auth.repository.js");
   const purge = () =>
-    purgeExpiredReceipts(pool!).catch(() =>
-      log?.("error", "idempotency_purge_failed", { dependency: "postgresql" }),
+    Promise.all([
+      purgeExpiredReceipts(pool!),
+      purgeExpiredRevokedTokens(pool!),
+    ]).catch(() =>
+      log?.("error", "expired_auth_data_purge_failed", {
+        dependency: "postgresql",
+      }),
     );
   void purge();
   const purgeTimer = setInterval(purge, 60 * 60_000).unref();

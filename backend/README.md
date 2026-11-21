@@ -72,7 +72,7 @@ Recomendación de alertas: crear condiciones NRQL que avisen cuando readiness de
 
 El contrato OpenAPI está disponible en `GET /openapi.json` y la interfaz Swagger UI en `/api/docs`. Swagger UI carga ese mismo contrato y permite autorizar solicitudes con la cookie de sesión obtenida en login o registro.
 
-Los endpoints protegidos aceptan la cookie `cemaco_session` (HttpOnly, SameSite=Strict; Secure en producción) o un JWT Bearer. Login y registro establecen la cookie y responden solo con email y rol; `GET /api/auth/session` restaura la sesión y `POST /api/auth/logout` la elimina. La sesión dura una hora y el rol firmado se compara con PostgreSQL en cada solicitud. El administrador puede leer, crear, actualizar y eliminar productos; el colaborador puede leer, crear y actualizar.
+Los endpoints protegidos aceptan la cookie de sesión HttpOnly (SameSite=Strict; Secure en producción) o un JWT Bearer. Login y registro establecen la cookie y responden solo con email y rol; `GET /api/auth/session` restaura la sesión y `POST /api/auth/logout` revoca el JWT actual y elimina la cookie. Cada token incluye un `jti` único, y PostgreSQL guarda solo ese identificador hasta que expire. Cada solicitud protegida valida firma, algoritmo, emisor, audiencia y expiración, y carga el rol y estado actuales del usuario desde PostgreSQL. Los usuarios inactivos no pueden iniciar sesión ni usar sesiones existentes. El administrador puede leer, crear, actualizar y eliminar productos; el colaborador puede leer, crear y actualizar.
 
 Las cinco rutas autenticadas de escritura requieren `Idempotency-Key: <UUID>`. Genera una clave nueva por operación lógica y reutilízala en sus reintentos. Durante 24 horas, la misma clave del mismo usuario y la misma petición devuelve el estado y cuerpo originales sin repetir la escritura; reutilizarla con otro método, ruta o cuerpo devuelve `409`. La escritura y su recibo se confirman en una sola transacción. Los recibos vencidos de claves reutilizadas se eliminan automáticamente; programa `DELETE FROM idempotency_receipts WHERE expires_at < NOW()` periódicamente para depurar el resto.
 
@@ -105,6 +105,7 @@ Los errores usan `{ "error": "...", "requestId": "..." }`: `400` para entradas i
 - `/openapi.json` y `/api/docs` no se publican con `NODE_ENV=production`.
 - No hay middleware CORS: el navegador bloquea lecturas cross-origin. Junto con la cookie `SameSite=Strict` y cuerpos JSON, esto mitiga CSRF. Sirve el frontend en el mismo sitio que la API.
 - Los JWT incluyen y verifican `iss=cemaco-products-api` y `aud=cemaco-session`.
+- Los JWT revocados se guardan por `jti` en PostgreSQL; sus registros vencidos se eliminan junto con los recibos de idempotencia durante la limpieza horaria.
 - Los recibos de idempotencia caducados se purgan al arrancar y cada hora.
 - Riesgo aceptado: `POST /api/auth/register` responde `409` si el email ya existe, lo que permite enumerar cuentas. Mitigación actual: 5 registros por hora por IP. Eliminarlo exige verificación por email, que la API no tiene.
 

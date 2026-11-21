@@ -7,15 +7,20 @@ type DiagnosticError = Error & {
   errors?: unknown[];
 };
 
-function describe(error: unknown, seen = new Set<unknown>(), depth = 0): string {
+function describe(
+  error: unknown,
+  seen = new Set<unknown>(),
+  depth = 0,
+): string {
   if (error === null || typeof error !== "object" || seen.has(error)) {
     return "unknown nested error";
   }
   seen.add(error);
 
   const value = error as DiagnosticError;
-  const fields = [value.code, value.syscall, value.port]
-    .filter((field) => typeof field === "string" || typeof field === "number");
+  const fields = [value.code, value.syscall, value.port].filter(
+    (field) => typeof field === "string" || typeof field === "number",
+  );
   if (fields.length) return fields.join(" ");
   if (depth >= 2) return value.name || value.constructor?.name || "Error";
 
@@ -30,7 +35,12 @@ function describe(error: unknown, seen = new Set<unknown>(), depth = 0): string 
 
 function addAggregateMessage(error: Error) {
   const value = error as DiagnosticError;
-  if (error.message || !Array.isArray(value.errors) || value.errors.length === 0) return;
+  if (
+    error.message ||
+    !Array.isArray(value.errors) ||
+    value.errors.length === 0
+  )
+    return;
 
   const summary = `${error.name || "AggregateError"} (${value.errors.length} nested errors): ${value.errors
     .slice(0, 5)
@@ -44,9 +54,10 @@ function addAggregateMessage(error: Error) {
 }
 
 export function reportError(error: unknown) {
-  const failure = error instanceof Error
-    ? error
-    : new Error("Non-Error exception", { cause: error });
+  const failure =
+    error instanceof Error
+      ? error
+      : new Error("Non-Error exception", { cause: error });
   addAggregateMessage(failure);
   newrelic.noticeError(failure);
 }

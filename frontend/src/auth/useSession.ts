@@ -25,9 +25,9 @@ async function authRequest(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const result = (await response.json().catch(() => null)) as
-    | SessionResponse
-    | null;
+  const result = (await response
+    .json()
+    .catch(() => null)) as SessionResponse | null;
   if (!response.ok || !isSessionData(result)) {
     throw new Error(result?.error || fallback);
   }

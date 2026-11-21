@@ -7,7 +7,11 @@ type Fields = Record<string, string | number | boolean | undefined>;
 export function log(level: Level, message: string, fields: Fields = {}) {
   let traceId: string | undefined;
   let spanId: string | undefined;
-  try { ({ traceId, spanId } = newrelic.getTraceMetadata()); } catch { /* Telemetry is optional. */ }
+  try {
+    ({ traceId, spanId } = newrelic.getTraceMetadata());
+  } catch {
+    /* Telemetry is optional. */
+  }
   const entry = {
     timestamp: Date.now(),
     level,
@@ -18,12 +22,17 @@ export function log(level: Level, message: string, fields: Fields = {}) {
     "span.id": (fields["span.id"] ?? spanId) || undefined,
     ...fields,
   };
-  const output = config.OBSERVABILITY_LOGGING_FORMAT === "json"
-    ? JSON.stringify(entry)
-    : Object.entries(entry)
-      .filter(([, value]) => value !== undefined)
-      .map(([key, value]) => `${key}=${JSON.stringify(value)}`)
-      .join(" ");
+  const output =
+    config.OBSERVABILITY_LOGGING_FORMAT === "json"
+      ? JSON.stringify(entry)
+      : Object.entries(entry)
+          .filter(([, value]) => value !== undefined)
+          .map(([key, value]) => `${key}=${JSON.stringify(value)}`)
+          .join(" ");
   process.stdout.write(`${output}\n`);
-  try { newrelic.recordLogEvent(entry); } catch { /* Telemetry is optional. */ }
+  try {
+    newrelic.recordLogEvent(entry);
+  } catch {
+    /* Telemetry is optional. */
+  }
 }

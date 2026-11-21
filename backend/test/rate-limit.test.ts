@@ -50,9 +50,15 @@ test("request IDs are server generated and present in error responses", async ()
 });
 
 test("health failure reports the original database exception once", async (t) => {
-  const failure = new Error("database unavailable", { cause: new Error("connection refused") });
+  const failure = new Error("database unavailable", {
+    cause: new Error("connection refused"),
+  });
   const report = t.mock.method(newrelic, "noticeError");
-  const unavailable = { query: async () => { throw failure; } } as unknown as Pool;
+  const unavailable = {
+    query: async () => {
+      throw failure;
+    },
+  } as unknown as Pool;
   await withApp(async (base) => {
     const response = await fetch(`${base}/healthz`);
     assert.equal(response.status, 503);
@@ -67,7 +73,11 @@ test("health failure reports the original database exception once", async (t) =>
 test("liveness stays healthy without querying PostgreSQL; readiness reports connection failures", async (t) => {
   const failure = Object.assign(
     new AggregateError(
-      [Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" })],
+      [
+        Object.assign(new Error("connect ECONNREFUSED"), {
+          code: "ECONNREFUSED",
+        }),
+      ],
       "",
     ),
     { code: "ECONNREFUSED" },

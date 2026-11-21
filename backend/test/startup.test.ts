@@ -13,10 +13,16 @@ test("startup checks PostgreSQL before listening and serves requests", async (t)
   let queried = false;
   const events: string[] = [];
   t.mock.method(process.stdout, "write", (chunk: string) => {
-    if (typeof chunk === "string" && chunk.startsWith("{")) events.push(JSON.parse(chunk).message);
+    if (typeof chunk === "string" && chunk.startsWith("{"))
+      events.push(JSON.parse(chunk).message);
     return true;
   });
-  const pool = { query: async () => { queried = true; return { rows: [] }; } } as unknown as Pool;
+  const pool = {
+    query: async () => {
+      queried = true;
+      return { rows: [] };
+    },
+  } as unknown as Pool;
   const app = express();
   app.get("/livez", (_req, res) => res.sendStatus(200));
   const server = await startServer(app, pool, 0);
@@ -25,7 +31,10 @@ test("startup checks PostgreSQL before listening and serves requests", async (t)
     assert.deepEqual(events.slice(-2), ["startup_check", "server_started"]);
     const address = server.address();
     assert.ok(address && typeof address !== "string");
-    assert.equal((await fetch(`http://127.0.0.1:${address.port}/livez`)).status, 200);
+    assert.equal(
+      (await fetch(`http://127.0.0.1:${address.port}/livez`)).status,
+      200,
+    );
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
@@ -33,12 +42,22 @@ test("startup checks PostgreSQL before listening and serves requests", async (t)
 
 function start(overrides: Record<string, string>) {
   const child = spawn(process.execPath, ["--import", "tsx", "src/server.ts"], {
-    env: { ...process.env, JWT_SECRET: secret, NEW_RELIC_LICENSE_KEY: "", OBSERVABILITY_LOGGING_FORMAT: "json", ...overrides },
+    env: {
+      ...process.env,
+      JWT_SECRET: secret,
+      NEW_RELIC_LICENSE_KEY: "",
+      OBSERVABILITY_LOGGING_FORMAT: "json",
+      ...overrides,
+    },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let output = "";
-  child.stdout.on("data", (chunk: Buffer) => { output += chunk; });
-  child.stderr.on("data", (chunk: Buffer) => { output += chunk; });
+  child.stdout.on("data", (chunk: Buffer) => {
+    output += chunk;
+  });
+  child.stderr.on("data", (chunk: Buffer) => {
+    output += chunk;
+  });
   return { child, output: () => output };
 }
 
@@ -51,7 +70,11 @@ test("invalid environment fails before opening HTTP", async () => {
 });
 
 test("missing NODE_ENV or long JWT expiry fails before opening HTTP", async () => {
-  const cases: Record<string, string>[] = [{ NODE_ENV: "" }, { JWT_EXPIRES_IN: "100y" }, { JWT_EXPIRES_IN: "13h" }];
+  const cases: Record<string, string>[] = [
+    { NODE_ENV: "" },
+    { JWT_EXPIRES_IN: "100y" },
+    { JWT_EXPIRES_IN: "13h" },
+  ];
   for (const overrides of cases) {
     const run = start(overrides);
     const [code] = await once(run.child, "exit");
@@ -61,33 +84,63 @@ test("missing NODE_ENV or long JWT expiry fails before opening HTTP", async () =
 });
 
 test("unavailable PostgreSQL fails fast without server_started", async () => {
-  const run = start({ DATABASE_URL: "postgres://unused:unused@127.0.0.1:1/unused", DATABASE_CONNECTION_TIMEOUT_MS: "200" });
+  const run = start({
+    DATABASE_URL: "postgres://unused:unused@127.0.0.1:1/unused",
+    DATABASE_CONNECTION_TIMEOUT_MS: "200",
+  });
   const [code] = await once(run.child, "exit");
   assert.equal(code, 1);
   assert.match(run.output(), /"dependency":"postgresql".*"status":"failed"/);
   assert.doesNotMatch(run.output(), /server_started/);
 });
 
-test("server_started follows successful checks and listener", { skip: !process.env.TEST_DATABASE_URL }, async () => {
-  const reservation = createServer().listen(0);
-  await once(reservation, "listening");
-  const address = reservation.address();
-  assert.ok(address && typeof address !== "string");
-  await new Promise<void>((resolve) => reservation.close(() => resolve()));
-  const run = start({ DATABASE_URL: process.env.TEST_DATABASE_URL!, PORT: String(address.port) });
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(run.output())), 5000);
-      run.child.stdout.on("data", () => {
-        if (run.output().includes("server_started")) { clearTimeout(timer); resolve(); }
-      });
-      run.child.once("exit", () => { clearTimeout(timer); reject(new Error(run.output())); });
+test(
+  "server_started follows successful checks and listener",
+  { skip: !process.env.TEST_DATABASE_URL },
+  async () => {
+    const reservation = createServer().listen(0);
+    await once(reservation, "listening");
+    const address = reservation.address();
+    assert.ok(address && typeof address !== "string");
+    await new Promise<void>((resolve) => reservation.close(() => resolve()));
+    const run = start({
+      DATABASE_URL: process.env.TEST_DATABASE_URL!,
+      PORT: String(address.port),
     });
-    const events = run.output().split("\n").filter(Boolean).map((line) => JSON.parse(line));
-    assert.ok(events.findIndex((entry) => entry.message === "startup_check" && entry.dependency === "postgresql" && entry.status === "ok") < events.findIndex((entry) => entry.message === "server_started"));
-    assert.equal((await fetch(`http://127.0.0.1:${address.port}/readyz`)).status, 200);
-  } finally {
-    run.child.kill("SIGTERM");
-    await once(run.child, "exit");
-  }
-});
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(run.output())), 5000);
+        run.child.stdout.on("data", () => {
+          if (run.output().includes("server_started")) {
+            clearTimeout(timer);
+            resolve();
+          }
+        });
+        run.child.once("exit", () => {
+          clearTimeout(timer);
+          reject(new Error(run.output()));
+        });
+      });
+      const events = run
+        .output()
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line));
+      assert.ok(
+        events.findIndex(
+          (entry) =>
+            entry.message === "startup_check" &&
+            entry.dependency === "postgresql" &&
+            entry.status === "ok",
+        ) < events.findIndex((entry) => entry.message === "server_started"),
+      );
+      assert.equal(
+        (await fetch(`http://127.0.0.1:${address.port}/readyz`)).status,
+        200,
+      );
+    } finally {
+      run.child.kill("SIGTERM");
+      await once(run.child, "exit");
+    }
+  },
+);

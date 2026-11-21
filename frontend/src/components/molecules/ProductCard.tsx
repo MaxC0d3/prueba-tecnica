@@ -1,4 +1,7 @@
-import { productImageDataUrl, type Product } from "../../features/products/types";
+import {
+  productImageDataUrl,
+  type Product,
+} from "../../features/products/types";
 import type { StaffRole } from "../../auth/session";
 import { Button } from "../atoms/Button";
 

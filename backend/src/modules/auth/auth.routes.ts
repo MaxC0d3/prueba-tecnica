@@ -17,6 +17,6 @@ export function authRoutes(pool: Pool): Router {
   router.post("/login", loginRateLimit(), loginHandler(pool));
   router.post("/register", registerRateLimit(), registerHandler(pool));
   router.get("/session", authenticate(pool), currentSessionHandler);
-  router.post("/logout", logoutHandler);
+  router.post("/logout", logoutHandler(pool));
   return router;
 }

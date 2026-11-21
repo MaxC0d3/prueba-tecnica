@@ -26,7 +26,11 @@ export function createApp(pool: Pool) {
   app.use(requireSameOrigin);
   if (config.NODE_ENV !== "production") {
     app.get("/openapi.json", (_req, res) => res.json(openApi));
-    app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(null, { swaggerUrl: "/openapi.json" }));
+    app.use(
+      "/api/docs",
+      swaggerUi.serve,
+      swaggerUi.setup(null, { swaggerUrl: "/openapi.json" }),
+    );
   }
   app.use(healthRoutes(pool));
   app.use(

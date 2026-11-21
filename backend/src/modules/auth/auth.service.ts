@@ -1,4 +1,5 @@
 import argon2 from "argon2";
+import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import jwt from "jsonwebtoken";
 import { config } from "../../config.js";
@@ -23,6 +24,7 @@ function issueSession(user: Pick<PublicUser, "email" | "role">): {
       {
         ...JWT_CLAIMS,
         subject: user.email,
+        jwtid: randomUUID(),
         expiresIn: config.JWT_EXPIRES_IN as jwt.SignOptions["expiresIn"],
       },
     ),

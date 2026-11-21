@@ -23,9 +23,11 @@ export default function App() {
     }
     const main = document.getElementById("main-content");
     let title = "Productos";
-    if (!session.role) title = page === "register" ? "Crear cuenta" : "Iniciar sesión";
+    if (!session.role)
+      title = page === "register" ? "Crear cuenta" : "Iniciar sesión";
     else if (session.role === "client") title = "Acceso restringido";
-    else if (page === "users" && session.role === "admin") title = "Usuarios y roles";
+    else if (page === "users" && session.role === "admin")
+      title = "Usuarios y roles";
     document.title = `${title} · Cemaco`;
     main?.focus();
   }, [page, session.role]);

@@ -23,13 +23,17 @@ export const observeRequest: RequestHandler = (req, res, next) => {
 
   res.on("finish", () => {
     const route = req.route?.path;
-    const segments = typeof route === "string"
-      ? route.split("/").filter(Boolean).length
-      : 0;
-    const mount = req.originalUrl.split("?")[0]?.split("/")
-      .slice(0, segments ? -segments : undefined).join("/") ?? "";
+    const segments =
+      typeof route === "string" ? route.split("/").filter(Boolean).length : 0;
+    const mount =
+      req.originalUrl
+        .split("?")[0]
+        ?.split("/")
+        .slice(0, segments ? -segments : undefined)
+        .join("/") ?? "";
     let path = "unmatched";
-    if (typeof route === "string") path = `${mount}${route === "/" ? "" : route}`;
+    if (typeof route === "string")
+      path = `${mount}${route === "/" ? "" : route}`;
     const user = res.locals.user;
     const fields = {
       requestId,
