@@ -119,7 +119,7 @@ No apuntes `TEST_DATABASE_URL` a una base con datos que quieras conservar. Husky
 | Síntoma | Comprobación y acción |
 |---|---|
 | `healthz` responde `503` | Ejecuta `docker compose ps`; revisa que el contenedor esté saludable y que `DATABASE_URL` coincida con las credenciales y el puerto del Compose local. |
-| La API no inicia por configuración | Revisa que `.env` exista, que `JWT_SECRET` tenga al menos 32 caracteres y que `PORT` esté libre. |
+| La API no inicia por configuración | Revisa que `.env` exista, que `JWT_SECRET` tenga al menos 32 caracteres y no sea el valor de ejemplo, que `DATABASE_URL` esté definida en producción y que `PORT` esté libre. |
 | Login responde `401` | Comprueba el email y la contraseña; si es el primer arranque, confirma que `pnpm db:seed-admin` terminó correctamente. La respuesta no distingue cuál credencial falló. |
 | Una ruta responde `401` | Inicia sesión de nuevo para renovar la cookie HttpOnly de sesión. |
 | Una ruta responde `403` | El rol actual de la cuenta no tiene permiso para esa operación; los colaboradores no pueden eliminar productos ni administrar usuarios o roles. |

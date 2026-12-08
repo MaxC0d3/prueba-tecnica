@@ -15,7 +15,7 @@ pnpm install
 cp .env.example .env
 ```
 
-Edita `.env` y reemplaza `JWT_SECRET` por un secreto aleatorio de al menos 32 caracteres. `NODE_ENV` es obligatorio (`development`, `test` o `production`); el arranque falla si falta. `JWT_EXPIRES_IN` acepta `s`, `m` o `h` con un máximo de `12h`. Las credenciales en `docker-compose.yml` son solo para desarrollo local.
+Edita `.env` y asigna a `JWT_SECRET` un secreto aleatorio de al menos 32 caracteres (`openssl rand -base64 48`); el arranque rechaza el valor de ejemplo. En producción, `DATABASE_URL` es obligatoria y no usa el valor local por defecto. `NODE_ENV` es obligatorio (`development`, `test` o `production`); el arranque falla si falta. `JWT_EXPIRES_IN` acepta `s`, `m` o `h` con un máximo de `12h`. Las credenciales en `docker-compose.yml` son solo para desarrollo local.
 
 ```sh
 docker compose up -d postgres

@@ -69,11 +69,13 @@ test("invalid environment fails before opening HTTP", async () => {
   assert.doesNotMatch(run.output(), /server_started/);
 });
 
-test("missing NODE_ENV or long JWT expiry fails before opening HTTP", async () => {
+test("missing NODE_ENV, unsafe secrets or long JWT expiry fail before opening HTTP", async () => {
   const cases: Record<string, string>[] = [
     { NODE_ENV: "" },
     { JWT_EXPIRES_IN: "100y" },
     { JWT_EXPIRES_IN: "13h" },
+    { JWT_SECRET: "replace-with-at-least-32-random-characters" },
+    { NODE_ENV: "production", DATABASE_URL: "" },
   ];
   for (const overrides of cases) {
     const run = start(overrides);
